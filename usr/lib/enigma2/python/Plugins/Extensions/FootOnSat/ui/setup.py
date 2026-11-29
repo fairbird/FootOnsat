@@ -480,6 +480,8 @@ class NotifSoundFileSelect(Screen):
 		if self.filelist.canDescent():
 			self.filelist.descent()
 			self.updateHead()
+		else:
+			self.saveSelection()
 
 	def exit(self):
 		self.close(None)
@@ -550,7 +552,7 @@ class NotifSoundScreen(Screen):
 			if not val or val == "default" or os.path.basename(val) == "default.wav":
 				display_val = title379
 			else:
-				display_val = os.path.basename(val)
+				display_val = os.path.splitext(os.path.basename(val))[0]
 			
 			if not PY3:
 				try:
