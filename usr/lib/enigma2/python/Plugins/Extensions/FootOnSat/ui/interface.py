@@ -5115,14 +5115,27 @@ class FootOnsatNotifScreen(Screen):
 					if is_new_match:
 						continue
 					if debug_Notif: logdata("NotifScreen", "New Live Event: %s - %s" % (match_name, msg))
+					
 					sound_event = itype
-					if itype == 'card': sound_event = 'red_card'
+					if itype == 'card':
+						sound_event = 'red_card'
+					elif itype in ('penaltyMissed', 'penalty'):
+						sound_event = 'penalty'
+					elif itype == 'goal' and iclass == 'penalty':
+						sound_event = 'penalty'
 					elif itype == 'period':
-						if msg == title129: sound_event = 'half_time'
-						elif msg == title211: sound_event = 'second_half'
-						elif msg == title126: sound_event = 'full_time'
-						elif msg == title216: sound_event = 'extra_time'
-						elif msg == title217: sound_event = 'penalties'
+						ptext = inc.get('text', '')
+						if ptext == 'HT':
+							sound_event = 'half_time'
+						elif ptext in ('2H', '2nd Half', '2nd half'):
+							sound_event = 'second_half'
+						elif ptext == 'FT':
+							sound_event = 'full_time'
+						elif ptext == 'ET':
+							sound_event = 'extra_time'
+						elif ptext == 'PEN':
+							sound_event = 'penalties'
+							
 					self.notify(match_name, compet, team1, team2, message=msg, allow_zap=False, event_type=sound_event)
 
 			if is_finished:
