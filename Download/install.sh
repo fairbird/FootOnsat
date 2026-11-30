@@ -140,10 +140,24 @@ else
 	DEVICE="unknown"
 fi
 
-# Find the highest python3.xx version in /usr/bin
-PYTHON_BIN=$(ls /usr/bin/python3.*[0-9] 2>/dev/null | \
-    sed 's/[^0-9]*\([0-9]\+\)$/\1/' | sort -n | tail -n 1 | \
-    xargs -I{} ls /usr/bin/python3.{} 2>/dev/null | head -n 1)
+# Find the highest Python 3 version in /usr/bin
+PYTHON_BIN=""
+PYTHON_MINOR=-1
+
+for candidate in /usr/bin/python3.[0-9]*; do
+    [ -f "$candidate" ] && [ -x "$candidate" ] || continue
+
+    version=${candidate##*.}
+
+    case "$version" in
+        ''|*[!0-9]*) continue ;;
+    esac
+
+    if [ "$version" -gt "$PYTHON_MINOR" ]; then
+        PYTHON_MINOR=$version
+        PYTHON_BIN=$candidate
+    fi
+done
 if [ -n "$PYTHON_BIN" ]; then
     PYTHON_VERSION=$(basename "$PYTHON_BIN")
     # Check if /usr/bin/python3 symlink exists
