@@ -4383,12 +4383,14 @@ FootOnSatNotifDialog = FootOnSatNotif()
 class _LiveEventsDummyScreen:
 	def __init__(self):
 		self.incidents = []
+		self.received_data = False
 		self.event = {}
 		self.deferred = Deferred()
 	def process_data(self, data):
 		if data:
 			self.incidents = data[0].get('incidents', [])
 			self.event = data[1].get('event', {})
+			self.received_data = True
 		if not self.deferred.called:
 			self.deferred.callback(None)
 
@@ -4438,6 +4440,7 @@ class FootOnsatNotifScreen(Screen):
 		# --- LIVE EVENTS NOTIFICATIONS ---
 		self.notified_events = set()
 		self.initialized_matches = set()
+		self.active_live_matches = set()
 		self.is_fetching_events = False
 		self.LiveEventsTimer = eTimer()
 		try:
@@ -4604,7 +4607,7 @@ class FootOnsatNotifScreen(Screen):
 		tone_file = MenuFootOnSat.getToneFile()
 		if event_type:
 			try:
-				selected_path = config.plugins.FootOnSat.soundspath.value
+				selected_path = config.plugins.FootOnSat.devicepath.value
 				normalized_path = os.path.normpath(selected_path)
 				if normalized_path == "/etc/enigma2/footonsat" or normalized_path.endswith("/footonsat"):
 					data_dir = normalized_path
@@ -4911,17 +4914,24 @@ class FootOnsatNotifScreen(Screen):
 			with connect(join(PLUGINPATH, "db/footonsat.db")) as conn:
 				cur = conn.cursor()
 				cur.execute("SELECT DATE FROM LIVE_NOTIF")
+				cur.execute("SELECT MATCH, DATE FROM LIVE_NOTIF")
 				rows = cur.fetchall()
 			
 			if not rows:
+				self.active_live_matches = set()
 				if debug_Notif: logdata("NotifScreen", "LiveEventsTimer: DB empty, stopping timer")
-				self.LiveEventsTimer.stop()
 				return
 				
 			now = datetime.now()
+			current_matches = set(row[0].strip() for row in rows if row[0])
+			new_matches = current_matches - self.active_live_matches
+			for match_name in new_matches:
+				self.initialized_matches.discard(match_name)
+				self.notified_events = set(key for key in self.notified_events if not key.startswith(match_name + "_"))
+			self.active_live_matches = current_matches
 			has_active_match = False
 			for row in rows:
-				match_time = datetime.strptime(row[0], "%H:%M - %Y-%m-%d")
+				match_time = datetime.strptime(row[1], "%H:%M - %Y-%m-%d")
 				if match_time <= now <= match_time + timedelta(hours=4):
 					has_active_match = True
 					break
@@ -4999,7 +5009,7 @@ class FootOnsatNotifScreen(Screen):
 				reactor.callFromThread(lambda: reactor.callLater(15, dummy.deferred.callback, None))
 				blockingCallFromThread(reactor, lambda: dummy.deferred)
 
-				if dummy.incidents:
+				if dummy.received_data:
 					fetched_data.append({
 						'match': match_name,
 						'compet': compet,
