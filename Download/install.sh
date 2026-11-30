@@ -392,16 +392,40 @@ else
     fi
 fi
 
-if ! grep -q 'enigma2-plugin-systemplugins-serviceapp' "$STATUS" || ! grep -q 'enigma2-plugin-systemplugins-serviceapp-dreamos' "$STATUS"; then
-	if [ "$OS" == "DreamOS" ]; then
+package_installed() {
+	awk -v pkg="$1" '
+		/^Package: / {
+			if (name == pkg && installed) found=1
+			name=$2
+			installed=0
+		}
+		/^Status: / {
+			installed = ($0 ~ / installed$/)
+		}
+		END {
+			if (name == pkg && installed) found=1
+			exit !found
+		}
+	' "$STATUS"
+}
+
+if [ "$OS" = "DreamOS" ]; then
+	if ! package_installed "enigma2-plugin-systemplugins-serviceapp-dreamos" || ! package_installed "exteplayer3-dreamos"; then
 		echo " Downloading serviceapp + exteplayer3 For DreamOS ......"
 		wget https://raw.githubusercontent.com/Blacker91/serviceapp-dreamos/dreamos/installer.sh -O - | /bin/sh > /dev/null 2>&1
-	else
-		echo " Downloading serviceapp + exteplayer3 For Open source......"
+	fi
+else
+	if ! package_installed "enigma2-plugin-systemplugins-serviceapp" || ! package_installed "exteplayer3"; then
+		echo " Downloading serviceapp + exteplayer3 For Open source ......"
 		opkg update > /dev/null 2>&1
-		opkg install enigma2-plugin-systemplugins-serviceapp > /dev/null 2>&1
-		opkg install exteplayer3 > /dev/null 2>&1
 
+		if ! package_installed "enigma2-plugin-systemplugins-serviceapp"; then
+			opkg install enigma2-plugin-systemplugins-serviceapp > /dev/null 2>&1
+		fi
+
+		if ! package_installed "exteplayer3"; then
+			opkg install exteplayer3 > /dev/null 2>&1
+		fi
 	fi
 fi
 
@@ -713,8 +737,14 @@ echo "#        BY ZIKO & Redouane & Raed (fairbird)           #"
 echo "#########################################################"
 echo "#                Restart Enigma2 GUI                    #"
 echo "#########################################################"
-sleep 2
-sync
-[ -w /proc/sys/vm/drop_caches ] && echo 3 > /proc/sys/vm/drop_caches
-killall -9 enigma2
+if [ "$OS" = "DreamOS" ]; then
+	systemctl restart enigma2.service
+else
+	init 4
+	while pidof enigma2 >/dev/null 2>&1; do
+		sleep 1
+	done
+	init 3
+fi
+
 exit 0
