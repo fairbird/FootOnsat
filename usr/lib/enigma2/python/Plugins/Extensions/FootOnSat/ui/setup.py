@@ -107,6 +107,24 @@ for part in mounted_partitions:
 	except Exception:
 		pass
 
+# Detect /data mount point
+data_is_mounted = False
+
+try:
+	with open("/proc/mounts", "r") as mount_file:
+		for mount_line in mount_file:
+			mount_fields = mount_line.split()
+			if len(mount_fields) >= 3 and mount_fields[1].replace("\\040", " ") == "/data":
+				data_is_mounted = True
+				break
+except Exception:
+	pass
+
+if data_is_mounted:
+	data_path = join("/data", "footonsat")
+	if data_path not in [path for path, label in mounted_devices]:
+		mounted_devices.append((data_path, data_path))
+
 config.plugins.FootOnSat = ConfigSubsection()
 ############ Keep it here do not move it 
 _lang_dir = resolveFilename(SCOPE_PLUGINS, "Extensions/FootOnSat/assets/languages")
@@ -332,6 +350,19 @@ for part in mounted_partitions:
 				install_choices.append((join(mountpoint, "FootOnSat"), join(mountpoint, "FootOnSat")))
 	except Exception:
 		pass
+
+# Add /data only when it is an active mount point
+try:
+	with open("/proc/mounts", "r") as mount_file:
+		for mount_line in mount_file:
+			mount_fields = mount_line.split()
+			if len(mount_fields) >= 3 and mount_fields[1] == "/data":
+				data_install_path = join("/data", "FootOnSat")
+				if data_install_path not in [choice[0] for choice in install_choices]:
+					install_choices.append((data_install_path, data_install_path))
+				break
+except Exception:
+	pass
 
 if CURRENT_REAL_PATH != PLUGIN_INTERNAL_PATH and CURRENT_REAL_PATH not in [c[0] for c in install_choices]:
 	install_choices.append((CURRENT_REAL_PATH, CURRENT_REAL_PATH))
