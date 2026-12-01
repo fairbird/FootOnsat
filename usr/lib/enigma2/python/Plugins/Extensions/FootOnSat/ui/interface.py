@@ -5110,7 +5110,7 @@ class FootOnsatNotifScreen(Screen):
 					elif ptext == 'FT' and 'full_time' in selected_events:
 						is_notif = True
 						msg = title126
-						event_key = "%s_FT" % match_name
+						event_key = "%s_FT_%s" % (match_name, status_desc)
 					elif ptext == 'ET' and 'extra_time' in selected_events:
 						is_notif = True
 						msg = title216
