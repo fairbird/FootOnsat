@@ -21,7 +21,7 @@ from difflib import SequenceMatcher
 from datetime import date, datetime, timedelta
 from os.path import join, exists
 from enigma import eSize, eTimer, gRGB, loadPNG, gPixmapPtr, RT_WRAP, ePoint, gFont, \
-			RT_HALIGN_CENTER, RT_HALIGN_LEFT, RT_VALIGN_CENTER, \
+			RT_HALIGN_CENTER, RT_HALIGN_LEFT, RT_VALIGN_CENTER, eActionMap, \
 			eListboxPythonMultiContent, eConsoleAppContainer, eServiceCenter, eServiceReference
 from Components.MultiContent import MultiContentEntryText, MultiContentEntryPixmap, MultiContentEntryPixmapAlphaBlend
 from Components.MenuList import MenuList
@@ -172,6 +172,102 @@ def sanitize_team_name(team):
 	name = name.replace("ç", "c").replace("ş", "s").replace("ğ", "g") 
 	name = name.replace("á", "a").replace("é", "e").replace("í", "i").replace("ó", "o").replace("ú", "u") 
 	return name
+
+
+class ArchiveDaysMenu(Screen):
+	def __init__(self, session, list_data, parent_screen, callback):
+		Screen.__init__(self, session)
+		self.parent_screen = parent_screen
+		self.callback = callback
+		self.list_data = list_data
+
+		self.native_action_map = eActionMap.getInstance()
+		self.native_keys_supported = hasattr(self.native_action_map, "unbindNativeKey") and hasattr(self.native_action_map, "bindKey")
+
+		if self.native_keys_supported:
+			for key in (0, 1, 4, 5):
+				self.native_action_map.unbindNativeKey("ListboxActions", key)
+
+		if isUHD():
+			if DreamOS():
+				self.skin = """
+				<screen name="ArchiveDaysMenu" position="296,850" size="353,300" backgroundColor="#16000000" flags="wfNoBorder" zPosition="1000" title="">
+					<widget name="archive_list" position="5,5" size="343,290" foregroundColor="#00ffffff" foregroundColorSelected="#00ffffff" backgroundColor="#16000000" backgroundColorSelected="#00666666" scrollbarMode="showNever" enableWrapAround="0" transparent="0" />
+				</screen>"""
+			else:
+				self.skin = """
+				<screen name="ArchiveDaysMenu" position="296,850" size="353,300" backgroundColor="#16000000" flags="wfNoBorder" zPosition="1000" title="">
+					<widget name="archive_list" position="5,5" size="343,290" font="FootFont;38" itemHeight="58" foregroundColor="#00ffffff" foregroundColorSelected="#00ffffff" backgroundColor="#16000000" backgroundColorSelected="#00666666" scrollbarMode="showNever" enableWrapAround="0" transparent="0" />
+				</screen>"""
+			item_height = 58
+		else:
+			if DreamOS():
+				self.skin = """
+				<screen name="ArchiveDaysMenu" position="108,640" size="385,230" backgroundColor="#16000000" flags="wfNoBorder" zPosition="1000" title="">
+					<widget name="archive_list" position="5,5" size="375,220" foregroundColor="#00ffffff" foregroundColorSelected="#00ffffff" backgroundColor="#16000000" backgroundColorSelected="#00666666" scrollbarMode="showNever" enableWrapAround="0" transparent="0" />
+				</screen>"""
+			else:
+				self.skin = """
+				<screen name="ArchiveDaysMenu" position="108,640" size="385,230" backgroundColor="#16000000" flags="wfNoBorder" zPosition="1000" title="">
+					<widget name="archive_list" position="5,5" size="375,220" font="Regular;28" itemHeight="44" foregroundColor="#00ffffff" foregroundColorSelected="#00ffffff" backgroundColor="#16000000" backgroundColorSelected="#00666666" scrollbarMode="showNever" enableWrapAround="0" transparent="0" />
+				</screen>"""
+			item_height = 44
+
+		display_list = [item[0] for item in list_data]
+		self["archive_list"] = MenuList(display_list, enableWrapAround=True)
+		self["archive_list"].l.setItemHeight(item_height)
+
+		self["actions"] = ActionMap(["DirectionActions", "FootOnsatActions", "ColorActions", "OkCancelActions"], {
+			"up": self.listUp,
+			"down": self.listDown,
+			"ok": self.okClicked,
+			"cancel": self.cancelClicked
+		}, 10 if self.native_keys_supported else -2)
+		#logdata("ArchiveDebug", "ACTIONMAP: prio=%s enabled=%s active=%s" % (str(getattr(self["actions"], "prio", None)), str(getattr(self["actions"], "enabled", None)), str(getattr(self["actions"], "execActive", None))))
+
+	def listUp(self):
+		before = self["archive_list"].getSelectedIndex()
+		#logdata("ArchiveDebug", "ARCHIVE UP: before=%s" % str(before))
+		self["archive_list"].up()
+		#logdata("ArchiveDebug", "ARCHIVE UP: after=%s" % str(self["archive_list"].getSelectedIndex()))
+
+	def listDown(self):
+		before = self["archive_list"].getSelectedIndex()
+		#logdata("ArchiveDebug", "ARCHIVE DOWN: before=%s" % str(before))
+		self["archive_list"].down()
+		#logdata("ArchiveDebug", "ARCHIVE DOWN: after=%s" % str(self["archive_list"].getSelectedIndex()))
+
+	def finishMenu(self, result=None):
+		parent_screen = self.parent_screen
+		callback = self.callback
+		native_action_map = self.native_action_map
+		native_keys_supported = self.native_keys_supported
+		session = self.session
+		#logdata("ArchiveDebug", "CLOSE START: result=%s" % str(result))
+		self.execEnd()
+		session.deleteDialog(self)
+
+		if native_keys_supported:
+			native_action_map.bindKey("keymap.xml", "generic", 103, 5, "ListboxActions", "moveUp")
+			native_action_map.bindKey("keymap.xml", "generic", 108, 5, "ListboxActions", "moveDown")
+			native_action_map.bindKey("keymap.xml", "generic", 105, 5, "ListboxActions", "pageUp")
+			native_action_map.bindKey("keymap.xml", "generic", 106, 5, "ListboxActions", "pageDown")
+
+		parent_screen["setupActions"].setEnabled(True)
+		parent_screen.execBegin()
+
+		if callback:
+			callback(result)
+
+	def okClicked(self):
+		#logdata("ArchiveDebug", "OK PRESSED: index=%s" % str(self["archive_list"].getSelectedIndex()))
+		idx = self["archive_list"].getSelectedIndex()
+		if idx >= 0 and idx < len(self.list_data):
+			self.finishMenu(self.list_data[idx][1])
+
+	def cancelClicked(self):
+		#logdata("ArchiveDebug", "CANCEL PRESSED")
+		self.finishMenu(None)
 
 
 class FootOnSat(Screen):
@@ -335,8 +431,7 @@ class FootOnSat(Screen):
 				else:
 					# Force update based on current link
 					if self.link == "yesterday":
-						y_date = date.today() - timedelta(days=1)
-						display_text = "{0} - {1} - {2}".format(title114, y_date.strftime('%A'), y_date.strftime('%d-%m-%Y'))
+						display_text = self.MENUTEXT
 					elif self.link in ["live", "end"]:
 						t_date = date.today()
 						display_text = "{0} - {1} - {2}".format(title115, t_date.strftime('%A'), t_date.strftime('%d-%m-%Y'))
@@ -361,8 +456,7 @@ class FootOnSat(Screen):
 			else:
 				# Same logic for the second branch to ensure sync
 				if self.link == "yesterday":
-					y_date = date.today() - timedelta(days=1)
-					display_text = "{0} - {1} - {2}".format(title114, y_date.strftime('%A'), y_date.strftime('%d-%m-%Y'))
+					display_text = self.MENUTEXT
 				elif self.link in ["live", "end"]:
 					t_date = date.today()
 					display_text = "{0} - {1} - {2}".format(title115, t_date.strftime('%A'), t_date.strftime('%d-%m-%Y'))
@@ -901,8 +995,7 @@ class FootOnSat(Screen):
 							self["menu2"].setText("")
 				else:
 					if self.link == "yesterday":
-						y_date = date.today() - timedelta(days=1)
-						display_text = "{0} - {1} - {2}".format(title114, y_date.strftime('%A'), y_date.strftime('%d-%m-%Y'))
+						display_text = self.MENUTEXT
 					elif self.link in ["live", "end"]:
 						t_date = date.today()
 						display_text = "{0} - {1} - {2}".format(title115, t_date.strftime('%A'), t_date.strftime('%d-%m-%Y'))
@@ -926,8 +1019,7 @@ class FootOnSat(Screen):
 			else:
 				self["list2"].setList([])
 				if self.link == "yesterday":
-					y_date = date.today() - timedelta(days=1)
-					display_text = "{0} - {1} - {2}".format(title114, y_date.strftime('%A'), y_date.strftime('%d-%m-%Y'))
+					display_text = self.MENUTEXT
 				elif self.link in ["live", "end"]:
 					t_date = date.today()
 					display_text = "{0} - {1} - {2}".format(title115, t_date.strftime('%A'), t_date.strftime('%d-%m-%Y'))
@@ -953,12 +1045,14 @@ class FootOnSat(Screen):
 			self.updateChannelData()
 
 	def listDOWN(self):
+		#logdata("ArchiveDebug", "PARENT DOWN: selectedList=%s index=%s" % ("list1" if self.selectedList == self["list1"] else "list2", str(self.selectedList.getSelectionIndex())))
 		if self.selectedList.getCurrent():
 			instance = self.selectedList.instance
 			instance.moveSelection(instance.moveDown)
 		self.updateMenuWidgets()
 
 	def listUP(self):
+		#logdata("ArchiveDebug", "PARENT UP: selectedList=%s index=%s" % ("list1" if self.selectedList == self["list1"] else "list2", str(self.selectedList.getSelectionIndex())))
 		if self.selectedList.getCurrent():
 			instance = self.selectedList.instance
 			instance.moveSelection(instance.moveUp)
@@ -1686,20 +1780,8 @@ class FootOnSat(Screen):
 			self.toggle_live_notification()
 			return
 		if self.link == "end":
-			if getattr(self, 'is_yesterday', False):
-				return
-			# Update timestamp to kill old fetch jobs
-			self.fetch_timestamp = time.time()
-			if hasattr(self, 'fetch_deferred') and self.fetch_deferred:
-				try: self.fetch_deferred.cancel()
-				except: pass
-			if debug_Fetch_Live: logdata("keyGreen", "Switching to Yesterday matches")
-			self.is_yesterday = True
-			self.link = "yesterday"
-			self.matches = []
-			self['list1'].setList([])
-			self['key_green'].setText(title283)
-			self.fetchYesterdayData(yesterday=True)
+			self.openArchiveMenu()
+			return
 		else:
 			source = config.plugins.FootOnSat.source.value
 			standings_url = get_standings_url(source, self.link)
@@ -1707,9 +1789,72 @@ class FootOnSat(Screen):
 				if debug_Standings: logdata("keyGreen", "Opening Standings for: %s (source=%s)" % (str(self.link), source))
 				self.session.open(StandingsScreen, self.link, standings_url)
 
+	def openArchiveMenu(self):
+		today_date = date.today()
+		archive_items = [(title114, "yesterday")]
+
+		for days in range(2, 6):
+			archive_date = today_date - timedelta(days=days)
+			display_date = archive_date.strftime('%d-%m-%Y')
+			archive_file = "before_%d_days" % days
+			archive_items.append((display_date, archive_file))
+
+		self["setupActions"].setEnabled(False)
+		#logdata("ArchiveDebug", "OPEN: parent setupActions enabled=%s" % str(getattr(self["setupActions"], "enabled", "unknown")))
+		self.execEnd()
+		self.archive_dialog = self.session.instantiateDialog(ArchiveDaysMenu, archive_items, self, self.archiveSelected)
+		if PY3:
+			self.archive_dialog.standAlone = True
+		else:
+			self.archive_dialog.stand_alone = True
+		self.archive_dialog.execBegin()
+		am = self.archive_dialog["actions"]
+		#logdata("ArchiveDebug", "STATE: screen_execing=%s action_bound=%s action_enabled=%s action_execActive=%s contexts=%s" % (
+		#	str(getattr(self.archive_dialog, "execing", "missing")),
+		#	str(getattr(am, "bound", "missing")),
+		#	str(getattr(am, "enabled", "missing")),
+		#	str(getattr(am, "execActive", "missing")),
+		#	str(getattr(am, "contexts", "missing"))
+		#))
+		self.archive_dialog.show()
+		#logdata("ArchiveDebug", "OPEN: dialog shown=%s archive index=%s" % (str(self.archive_dialog.shown), str(self.archive_dialog["archive_list"].getSelectedIndex())))
+
+	def archiveSelected(self, archive_file=None):
+		self["setupActions"].setEnabled(True)
+		self.archive_dialog = None
+		if not archive_file:
+			return
+
+		archive_match = re.match(r'^before_(\d+)_days$', archive_file)
+		days = int(archive_match.group(1)) if archive_match else 1
+		archive_date = date.today() - timedelta(days=days)
+
+		self.archive_file = archive_file
+
+		if archive_file == "yesterday":
+			self.MENUTEXT = "{0} - {1} - {2}".format(
+				title114, archive_date.strftime('%A'), archive_date.strftime('%d-%m-%Y'))
+		else:
+			self.MENUTEXT = archive_date.strftime('%A - %d-%m-%Y')
+
+		self.fetch_timestamp = time.time()
+		if hasattr(self, 'fetch_deferred') and self.fetch_deferred:
+			try: self.fetch_deferred.cancel()
+			except: pass
+
+		if debug_Fetch_Live:
+			logdata("keyGreen", "Loading archive file: %s" % archive_file)
+
+		self.is_yesterday = True
+		self.link = "yesterday"
+		self.matches = []
+		self['list1'].setList([])
+		self['key_green'].setText(title283)
+		self.fetchYesterdayData(yesterday=True)
+
 	def fetchYesterdayData(self, yesterday=True):
 		self.is_yesterday = yesterday
-		url_link = "yesterday"
+		url_link = getattr(self, 'archive_file', 'yesterday')
 		self.link = "yesterday"
 		url = 'https://raw.githubusercontent.com/fairbird/footonsat-api/main/{}.json'.format(url_link)
 		if debug_Fetch_Live: logdata("fetchYesterday", "Requesting URL: %s" % url)
@@ -2447,6 +2592,8 @@ class TeamListScreen(Screen):
 		self.skin = SKIN_TeamListScreen
 		self.setTitle(title_text)
 		self.list_data = list_data
+		logdata("ArchiveDebug", "INIT: PY3=%s unbindNativeKey=%s bindKey=%s" % (str(PY3), str(hasattr(eActionMap.getInstance(), "unbindNativeKey")), str(hasattr(eActionMap.getInstance(), "bindKey"))))
+		logdata("ArchiveDebug", "PARENT: list1=%s list2=%s setupActions=%s" % (str(parent_screen["list1"].instance), str(parent_screen["list2"].instance), str(parent_screen["setupActions"].getEnabled())))
 		if debug_favorite: logdata("TeamListScreen", "Opened with title: %s, data count: %d" % (str(title_text), len(list_data)))
 		display_list = [item[0] if isinstance(item, tuple) else item for item in list_data]
 		self["list"] = MenuList(display_list)
