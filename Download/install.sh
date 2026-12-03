@@ -147,14 +147,14 @@ PYTHON_MINOR=-1
 for candidate in /usr/bin/python3.[0-9]*; do
     [ -f "$candidate" ] && [ -x "$candidate" ] || continue
 
-    version=${candidate##*.}
+    python_minor=${candidate##*.}
 
-    case "$version" in
+    case "$python_minor" in
         ''|*[!0-9]*) continue ;;
     esac
 
-    if [ "$version" -gt "$PYTHON_MINOR" ]; then
-        PYTHON_MINOR=$version
+    if [ "$python_minor" -gt "$PYTHON_MINOR" ]; then
+        PYTHON_MINOR=$python_minor
         PYTHON_BIN=$candidate
     fi
 done
