@@ -2592,8 +2592,6 @@ class TeamListScreen(Screen):
 		self.skin = SKIN_TeamListScreen
 		self.setTitle(title_text)
 		self.list_data = list_data
-		logdata("ArchiveDebug", "INIT: PY3=%s unbindNativeKey=%s bindKey=%s" % (str(PY3), str(hasattr(eActionMap.getInstance(), "unbindNativeKey")), str(hasattr(eActionMap.getInstance(), "bindKey"))))
-		logdata("ArchiveDebug", "PARENT: list1=%s list2=%s setupActions=%s" % (str(parent_screen["list1"].instance), str(parent_screen["list2"].instance), str(parent_screen["setupActions"].getEnabled())))
 		if debug_favorite: logdata("TeamListScreen", "Opened with title: %s, data count: %d" % (str(title_text), len(list_data)))
 		display_list = [item[0] if isinstance(item, tuple) else item for item in list_data]
 		self["list"] = MenuList(display_list)
