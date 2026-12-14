@@ -755,7 +755,7 @@ class FootOnSat(Screen):
 			# Set font and height (mirroring the 'if' block setup)
 			self["list1"].l.setItemHeight(175)
 			if isUHD():
-				self["list1"].l.setFont(0, gFont('FootFont', 36))
+				self["list1"].l.setFont(0, gFont('FootFont', 45))
 			else:
 				self["list1"].l.setFont(0, gFont('FootFont', 28))
 			# Create the single list entry with centered text
@@ -1729,7 +1729,7 @@ class FootOnSat(Screen):
 		gList = []
 		self["list2"].l.setItemHeight(50)
 		if isUHD():
-			self["list2"].l.setFont(0, gFont('FootFont', 32))
+			self["list2"].l.setFont(0, gFont('FootFont', 45))
 		else:
 			self["list2"].l.setFont(0, gFont('FootFont', 30))
 		index = self['list1'].getSelectionIndex()
@@ -2653,7 +2653,7 @@ class MatchDetailsScreen(Screen):
 		if isUHD():
 			h_pos, a_pos = (460, 400), (1955, 400)
 			# info: Set specific big size for UHD (Width, Height)
-			flag_size = eSize(150, 50)
+			flag_size = eSize(150, 75)
 		else:
 			h_pos, a_pos = (370, 330), (1400, 330)
 			# info: Set specific big size for FHD (Width, Height)
@@ -2750,24 +2750,24 @@ class MatchDetailsScreen(Screen):
 		if inc_js and 'incidents' in inc_js:
 			if isUHD():
 				ITEM_H = 65   # Row Height
-				FONT_S = 40    # Font Size
+				FONT_S = 50    # Font Size
 				C_X    = 1200  # Minute X Position
 				T_W    = 100   # Minute Width
-				T_W_Y  = 13    # Vertical Offset
+				T_W_Y  = 9    # Vertical Offset
 				# --- HOME SIDE ---
 				H_TXT_X = 300   # Home Player Name X
-				H_TXT_W = 800 # Home Player Name Width
+				H_TXT_W = 785 # Home Player Name Width
 				H_IMG_X = 1135 # Home Icon X
 				H_TXT_Y = 12    # Vertical Offset
 				# --- AWAY SIDE ---
 				A_IMG_X = 1300 # Away Icon X
 				A_TXT_X = 1392 # Away Player Name X
-				A_TXT_W = 800 # Away Player Name Width
+				A_TXT_W = 785 # Away Player Name Width
 				A_TXT_Y  = 12  # Vertical Offset
 				# --- ICON SIZE ---
-				IMG_W  = 60    # Fixed Width
+				IMG_W  = 80    # Fixed Width
 				IMG_H  = 80    # Fixed Height
-				IMG_Y  = -7    # Vertical Offset
+				IMG_Y  = -4    # Vertical Offset
 			else:
 				ITEM_H = 70    # Row Height
 				FONT_S = 36    # Font Size
@@ -2990,16 +2990,16 @@ class MatchStatisticsScreen(Screen):
 		gList = []
 		if isUHD():
 			ITEM_H = 65   # Row Height: Increase to add space between rows
-			FONT_S = 40   # Font Size: Increase to make text bigger
+			FONT_S = 50   # Font Size: Increase to make text bigger
 			W_LIST = 2462 # Total width of the list box
 			W_LIST_X = 0  # Vertical Offset x 
-			W_LIST_Y = 13 # Vertical Offset Y
+			W_LIST_Y = 5 # Vertical Offset Y
 			HOME_X = 131  # Move Home value: Higher = Right, Lower = Left
-			HOME_Y = 13   # Vertical Offset
+			HOME_Y = 5   # Vertical Offset
 			NAME_X = 731 # Move Stat Name: Higher = Right, Lower = Left
-			NAME_Y = 13   # Vertical Offset
+			NAME_Y = 5   # Vertical Offset
 			AWAY_X = 1930 # Move Away value: Higher = Right, Lower = Left
-			AWAY_Y = 13   # Vertical Offset
+			AWAY_Y = 5   # Vertical Offset
 			COL_W  = 400  # Width of the value boxes
 			NAME_W = 1000  # Width of the middle name box
 		else:
@@ -3187,14 +3187,14 @@ class MatchMediaScreen(Screen):
 	def process_media(self, data):
 		gList = []
 		if isUHD():
-			ITEM_H = 100             # Row Height: Increase to add space between rows
+			ITEM_H = 120             # Row Height: Increase to add space between rows
 			FONT_S = 50              # Font Size: Increase to make text bigger
 			W_LIST = 2462            # Total width of the list box
 			W_LIST_Y = 22            # Vertical Offset
 			X_OFF  = 40              # Left Padding for text
-			IMG_W, IMG_H = 80, 80    # info: Icon dimensions for UHD (100 is width, 100 is height)
-			X_TEXT = 180             # info: Start position for text after the icon in UHD
-			X_TEXT_Y = 22            # Vertical Offset
+			IMG_W, IMG_H = 100, 100  # info: Icon dimensions for UHD (100 is width, 100 is height)
+			X_TEXT = 200             # info: Start position for text after the icon in UHD
+			X_TEXT_Y = 8            # Vertical Offset
 		else:
 			ITEM_H = 80              # Row Height: Increase to add space between rows
 			FONT_S = 36              # Font Size: Increase to make text bigger

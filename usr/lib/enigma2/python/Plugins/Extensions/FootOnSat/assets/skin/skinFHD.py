@@ -374,3 +374,9 @@ else:
 		<widget source="key_red" render="Label" position="180,750" zPosition="1" size="170,40" font="Regular;28" halign="center" valign="center" backgroundColor="#9f1313" transparent="1" />
 		<widget source="key_green" render="Label" position="525,750" zPosition="1" size="170,40" font="Regular;28" halign="center" valign="center" backgroundColor="#1f771f" transparent="1" />
 	</screen>""".format(title369)
+
+SKIN_KeyCaptureScreen = """
+<screen position="center,center" size="500,100" title="" flags="wfNoBorder">
+	<widget name="label" position="10,10" size="480,80" font="Regular;35" halign="center" valign="center"/>
+</screen>
+"""

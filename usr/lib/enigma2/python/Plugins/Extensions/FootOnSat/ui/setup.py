@@ -395,10 +395,10 @@ def isFHD():
 
 if isUHD():
 	from Plugins.Extensions.FootOnSat.assets.skin.skinUHD import SKIN_MenuFootOnSat, SKIN_SelectionScreen, \
-	SKIN_CombinedNotificationsScreen, SKIN_BackupSelectionScreen, SKIN_NotifSoundFileSelect, SKIN_NotifSoundScreen
+	SKIN_CombinedNotificationsScreen, SKIN_BackupSelectionScreen, SKIN_NotifSoundFileSelect, SKIN_NotifSoundScreen, SKIN_KeyCaptureScreen
 else:
 	from Plugins.Extensions.FootOnSat.assets.skin.skinFHD import SKIN_MenuFootOnSat, SKIN_SelectionScreen, \
-	SKIN_CombinedNotificationsScreen, SKIN_BackupSelectionScreen, SKIN_NotifSoundFileSelect, SKIN_NotifSoundScreen
+	SKIN_CombinedNotificationsScreen, SKIN_BackupSelectionScreen, SKIN_NotifSoundFileSelect, SKIN_NotifSoundScreen, SKIN_KeyCaptureScreen
 
 
 # The CRITICAL class for TLS SNI support
@@ -1103,7 +1103,7 @@ class MenuFootOnSat(ConfigListScreen, Screen):
 				preview_alias = "FootFontPreview%d" % (len(self.font_preview_aliases) + 1)
 				addFont(font_path, preview_alias, 100, 0)
 				self.font_preview_aliases[font_path] = preview_alias
-			font_size = 45 if isUHD() else 30
+			font_size = 40 if isUHD() else 30
 			preview_font = gFont(preview_alias, font_size)
 			try:
 				instance.setEntryFont(preview_font)
@@ -1491,11 +1491,9 @@ class SelectionScreen(Screen, ConfigListScreen):
 
 
 class KeyCaptureScreen(Screen):
-	skin = """<screen position="center,center" size="500,100" title="" flags="wfNoBorder">
-	<widget name="label" position="10,10" size="480,80" font="Regular;35" halign="center" valign="center"/>
-	</screen>"""
 	def __init__(self, session):
 		Screen.__init__(self, session)
+		self.skin = SKIN_KeyCaptureScreen
 		self["label"] = Label(title303)
 		self.key_caught = False
 		self["actions"] = ActionMap(["SetupActions", "WizardActions", "MenuActions"], 
