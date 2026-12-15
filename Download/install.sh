@@ -754,11 +754,7 @@ echo "#########################################################"
 if [ "$OS" = "DreamOS" ]; then
 	systemctl restart enigma2.service
 else
-	init 4
-	while pidof enigma2 >/dev/null 2>&1; do
-		sleep 1
-	done
-	init 3
+	killall -9 enigma2
 fi
 
 exit 0
