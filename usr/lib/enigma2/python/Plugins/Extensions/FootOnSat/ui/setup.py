@@ -1246,6 +1246,10 @@ class MenuFootOnSat(ConfigListScreen, Screen):
 			}
 			if config.plugins.FootOnSat.icons.value in urls:
 				os.system("wget -q -O - https://github.com/fairbird/FootOnsat/raw/refs/heads/main/Download/Style-Icons-Files/%s | tar -xz -C %s" % (urls[config.plugins.FootOnSat.icons.value], extract_path))
+			if config.plugins.FootOnSat.icons.value != "icons_italia2012":
+					skin_url = "https://raw.githubusercontent.com/fairbird/FootOnsat/main/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/skin/skinFHD.py"
+					skin_path = join(extract_path, "assets/skin/skinFHD.py")
+					os.system("wget -q -O '%s' '%s'" % (skin_path, skin_url))
 
 		path_changed = (self.old_installpath != config.plugins.FootOnSat.installpath.value)
 		if path_changed:			
