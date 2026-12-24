@@ -437,8 +437,8 @@ class YouTubeVideoUrl():
 			USER_AGENT = 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version,gzip(gfe)'
 			CLIENT_CONTEXT = {'clientName': 'TVHTML5'}
 		elif client == 56:
-			VERSION = '1.20241201.00.00'
-			USER_AGENT = None
+			VERSION = '2.20260708.00.00'
+			USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)'
 			CLIENT_CONTEXT = {'clientName': 'WEB_EMBEDDED_PLAYER'}
 		else:
 			VERSION = '2.0'
@@ -561,8 +561,29 @@ class YouTubeVideoUrl():
 						url += SUBURI + audio_url
 
 		if not url:
-			if debug_MatchMedia: logdata('[YouTubeVideoUrl] Try manifest url')
-			hls_manifest_url = streaming_data.get('hlsManifestUrl')
+			if debug_MatchMedia: logdata('[YouTubeVideoUrl]', 'Android returned no usable format, trying WEB_EMBEDDED')
+			embedded_response, embedded_player_id = self._extract_player_response(video_id, None, 56, lang)
+
+			if embedded_response and self.try_get(embedded_response, ('playabilityStatus', 'status')) in ('OK', None):
+				embedded_streaming_data = embedded_response.get('streamingData', {})
+				embedded_formats = list(embedded_streaming_data.get('formats', []))
+
+				if not is_live:
+					embedded_formats.extend(embedded_streaming_data.get('adaptiveFormats', []))
+					url, our_format = self._extract_fmt_video_format(embedded_formats, embedded_player_id)
+
+					if url and our_format in DASHMP4_FORMAT:
+						audio_url = self._extract_dash_audio_format(embedded_formats, embedded_player_id, lang)
+						if audio_url:
+							if DreamOS():
+								url = "%s#EXT-X-STREAM-INF:AUDIO=\"%s\"" % (url, audio_url)
+							else:
+								url += SUBURI + audio_url
+
+				if url or embedded_streaming_data.get('hlsManifestUrl'):
+					player_response = embedded_response
+					player_id = embedded_player_id
+					streaming_data = embedded_streaming_data
 			if hls_manifest_url:
 				for fmt in self._extract_from_m3u8(hls_manifest_url):
 					url = fmt.get('url')

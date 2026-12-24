@@ -3483,7 +3483,7 @@ class MatchMediaScreen(Screen):
 				except Exception as e:
 					if debug_MatchMedia: logdata("MatchMedia", "DASH mux setup error: %s" % str(e))
 					self.dash_fifo = None
-		if pure_url.startswith("http"):
+		if pure_url.startswith("http") and not is_yt:
 			try:
 				req = compat_Request(pure_url)
 				if user_agent: req.add_header("User-Agent", user_agent)
