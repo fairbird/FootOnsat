@@ -1103,7 +1103,7 @@ class MenuFootOnSat(ConfigListScreen, Screen):
 				preview_alias = "FootFontPreview%d" % (len(self.font_preview_aliases) + 1)
 				addFont(font_path, preview_alias, 100, 0)
 				self.font_preview_aliases[font_path] = preview_alias
-			font_size = 40 if isUHD() else 30
+			font_size = 36 if isUHD() else 30
 			preview_font = gFont(preview_alias, font_size)
 			try:
 				instance.setEntryFont(preview_font)

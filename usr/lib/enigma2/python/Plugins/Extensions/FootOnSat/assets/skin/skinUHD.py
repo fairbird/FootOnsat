@@ -34,10 +34,10 @@ else:
 SKIN_launcher = """
 <screen name="FootOnsatLauncher" position="0,0" size="2560,1440" backgroundColor="transparent" flags="wfNoBorder" title="MenuLauncher">
     <widget name="menu" boxSize="300" activeSize="330" panelheight="760" itemPerPage="12" margin="30" itemPixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/Box_off.png" selPixmap="%s" position="300,center" size="2214,780" transparent="1"/>
-    <eLabel backgroundColor="#50494f4f" position="1218,1018" size="148,48" cornerRadius="25" zPosition="-25" />
+    <eLabel backgroundColor="#50494f4f" position="1216,1018" size="148,48" cornerRadius="25" zPosition="-25" />
     <eLabel backgroundColor="#80000000" position="0,1160" size="2560,174" />
     <eLabel backgroundColor="#494f4f" position="0,1334" size="2560,174" />
-    <widget backgroundColor="#80000000" font="FootFont;44" foregroundColor="#00ffffff" halign="right" noWrap="1" position="538,1259" render="Label" size="1574,54" source="session.Event_Now" transparent="1" valign="center" zPosition="5">
+    <widget backgroundColor="#80000000" font="FootFont;44" foregroundColor="#00ffffff" halign="right" noWrap="1" position="40,1259" render="Label" size="2072,54" source="session.Event_Now" transparent="1" valign="center" zPosition="5">
         <convert type="FootNextEventTime">TitleStartAndEndTime</convert>
     </widget>
     <widget backgroundColor="#80000000" font="FootFont;44" foregroundColor="#00ffffff" halign="right" noWrap="1" position="1507,1187" render="Label" size="600,47" source="session.CurrentService" transparent="1" valign="center" zPosition="110">
@@ -166,7 +166,7 @@ SKIN_standingsbasketball = """
 SKIN_MatchDetails = """
 <screen name="MatchDetailsScreen" position="0,0" size="2560,1440" title="Match Details" flags="wfNoBorder" backgroundColor="#16000000">
     <eLabel position="0,0" size="2560,208" backgroundColor="#003366" zPosition="0" />
-    <widget name="title" position="52,40" size="2462,131" font="FootFont;80" halign="center" valign="center" foregroundColor="#ffffff" backgroundColor="#003366" transparent="1" zPosition="1" />
+    <widget name="title" position="52,40" size="2462,131" font="FootFont;70" halign="center" valign="center" foregroundColor="#ffffff" backgroundColor="#003366" transparent="1" zPosition="1" />
     <widget name="home_name_big" position="50,210" size="980,160" font="FootFont;80" halign="center" valign="center" foregroundColor="#ffffff" backgroundColor="#101010" transparent="1" />
     <widget name="away_name_big" position="1535,210" size="980,160" font="FootFont;80" halign="center" valign="center" foregroundColor="#ffffff" backgroundColor="#101010" transparent="1" />
     <widget name="home_team" position="50,375" size="980,115" backgroundColor="#101010" transparent="1" alphatest="blend" />
@@ -182,7 +182,7 @@ SKIN_MatchDetails = """
 SKIN_MatchStatistics = """
 <screen name="MatchStatisticsScreen" position="0,0" size="2560,1440" title="Match Statistics" flags="wfNoBorder" backgroundColor="#101010">
     <eLabel position="0,0" size="2560,208" backgroundColor="#006633" zPosition="0" />
-    <widget name="title" position="48,40" size="2462,131" font="FootFont;80" halign="center" valign="center" foregroundColor="#ffffff" backgroundColor="#006633" transparent="1" zPosition="1" />
+    <widget name="title" position="48,40" size="2462,131" font="FootFont;70" halign="center" valign="center" foregroundColor="#ffffff" backgroundColor="#006633" transparent="1" zPosition="1" />
     <widget name="home_team" position="50,210" size="980,160" font="FootFont;80" halign="center" valign="center" foregroundColor="#ffffff" transparent="1" />
     <widget name="away_team" position="1535,210" size="980,160" font="FootFont;80" halign="center" valign="center" foregroundColor="#ffffff" transparent="1" />
     <widget name="stats_list" position="50,429" size="2462,780" scrollbarMode="showOnDemand" transparent="1" />
@@ -195,7 +195,7 @@ SKIN_MatchStatistics = """
 SKIN_MatchMedia = """
 <screen name="MatchMediaScreen" position="0,0" size="2560,1440" title="Match Media" flags="wfNoBorder" backgroundColor="#16000000">
     <eLabel position="0,0" size="2560,208" backgroundColor="#660000" zPosition="0" />
-    <widget name="title" position="45,40" size="2462,131" font="FootFont;80" halign="center" valign="center" foregroundColor="#ffffff" backgroundColor="#660000" transparent="1" zPosition="1" />
+    <widget name="title" position="45,40" size="2462,131" font="FootFont;70" halign="center" valign="center" foregroundColor="#ffffff" backgroundColor="#660000" transparent="1" zPosition="1" />
     <widget name="media_list" position="50,291" size="2462,999" scrollbarMode="showOnDemand" transparent="1" />
     <eLabel text="&lt; {0} | {1} &gt;" position="1716,1290" size="800,120" font="FootFont;50" foregroundColor="#ffffff" backgroundColor="#16000000" zPosition="5" transparent="1" halign="right" valign="center" />
     <widget name="key_red" position="50,1300" size="800,120" zPosition="1" font="FootFont;50" halign="left" valign="center" backgroundColor="#101010" transparent="1" foregroundColor="red" />
@@ -266,15 +266,21 @@ SKIN_SelectionScreen = """
 
 if DreamOS():
 	SKIN_TeamListScreen = """
-	<screen name="TeamListScreen" position="center,center" size="1178,1144" title="Select" backgroundColor="#16000000">
-		<widget name="list" position="19,15" size="1143,1109" foregroundColor="#00ffffff" backgroundColor="#16000000" scrollbarMode="showOnDemand" transparent="1"/>
+	<screen name="TeamListScreen" position="center,center" size="1400,850" backgroundColor="#4a4b4c" flags="wfNoBorder" title="Select">
+		<eLabel position="3,3" size="1394,72" backgroundColor="#2f3233" zPosition="0" />
+		<widget name="title_label" position="23,3" size="1354,72" font="FootFont;40" foregroundColor="#00ffffff" backgroundColor="#2f3233" halign="center" valign="center" transparent="1" zPosition="2" />
+		<eLabel position="3,78" size="1394,769" backgroundColor="#262626" zPosition="0" />
+		<widget name="list" position="13,88" size="1374,750" backgroundColor="#00262626" backgroundColorSelected="#00000033" foregroundColor="#00ffffff" foregroundColorSelected="#00ffff00" scrollbarMode="showOnDemand" zPosition="2" />
 	</screen>
 """
 else:
 	SKIN_TeamListScreen = """
-	<screen name="TeamListScreen" position="center,center" size="1178,1144" title="Select" backgroundColor="#16000000">
-		<widget name="list" position="19,15" size="1143,1109" font="Regular;45" itemHeight="65" foregroundColor="#00ffffff" backgroundColor="#16000000" scrollbarMode="showOnDemand" transparent="1"/>
-	</screen>
+	<screen name="TeamListScreen" position="center,center" size="1400,850" backgroundColor="#4a4b4c" flags="wfNoBorder" title="Select">
+		<eLabel position="3,3" size="1394,72" backgroundColor="#2f3233" zPosition="0" />
+		<widget name="title_label" position="23,3" size="1354,72" font="FootFont;40" foregroundColor="#00ffffff" backgroundColor="#2f3233" halign="center" valign="center" transparent="1" zPosition="2" />
+		<eLabel position="3,78" size="1394,769" backgroundColor="#262626" zPosition="0" />
+		<widget name="list" position="13,88" size="1374,750" font="FootFont;38" itemHeight="70" backgroundColor="#00262626" backgroundColorSelected="#00000033" foregroundColor="#00ffffff" foregroundColorSelected="#00ffff00" scrollbarMode="showOnDemand" zPosition="2" />
+</screen>
 """
 	
 if DreamOS():

@@ -160,6 +160,33 @@ def getSTBModel():
 			return f.read().strip().lower()
 	return ""
 
+
+def fitFlagSize(path, box_w, box_h):
+	# Size of the flag image scaled to fit inside box_w x box_h keeping its aspect ratio.
+	# Falls back to the box itself if the image size cannot be read.
+	try:
+		size = loadPNG(path).size()
+		w, h = size.width(), size.height()
+		if w > 0 and h > 0:
+			scale = min(float(box_w) / w, float(box_h) / h)
+			return max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+	except Exception:
+		pass
+	return box_w, box_h
+
+
+def cleanMatchName(match):
+	# Team names coming from the league pages can carry leading/trailing (non-breaking) spaces,
+	# which makes a centred text look shifted. Used only for the WQHD league lists.
+	try:
+		if PY3:
+			return " ".join(match.replace(u"\xa0", " ").split())
+		return " ".join(match.replace("\xc2\xa0", " ").split())
+	except Exception:
+		return str(match)
+
+
+
 # Place this function at the top level of your script (outside the StandingsScreen class)
 def sanitize_team_name(team):
 	"""Replaces problematic characters (non-ASCII, spaces, etc.) for use in permanent filenames."""
@@ -191,15 +218,15 @@ class ArchiveDaysMenu(Screen):
 		if isUHD():
 			if DreamOS():
 				self.skin = """
-				<screen name="ArchiveDaysMenu" position="296,850" size="353,300" backgroundColor="#16000000" flags="wfNoBorder" zPosition="1000" title="">
-					<widget name="archive_list" position="5,5" size="343,290" foregroundColor="#00ffffff" foregroundColorSelected="#00ffffff" backgroundColor="#16000000" backgroundColorSelected="#00666666" scrollbarMode="showNever" enableWrapAround="0" transparent="0" />
+				<screen name="ArchiveDaysMenu" position="296,794" size="453,356" backgroundColor="#4a4b4c" flags="wfNoBorder" zPosition="1000" title="">
+					<widget name="archive_list" position="3,3" size="447,350" foregroundColor="#00ffffff" foregroundColorSelected="#00ffff00" backgroundColor="#00262626" backgroundColorSelected="#00000033" scrollbarMode="showNever" enableWrapAround="0" transparent="0" />
 				</screen>"""
 			else:
 				self.skin = """
-				<screen name="ArchiveDaysMenu" position="296,850" size="353,300" backgroundColor="#16000000" flags="wfNoBorder" zPosition="1000" title="">
-					<widget name="archive_list" position="5,5" size="343,290" font="FootFont;38" itemHeight="58" foregroundColor="#00ffffff" foregroundColorSelected="#00ffffff" backgroundColor="#16000000" backgroundColorSelected="#00666666" scrollbarMode="showNever" enableWrapAround="0" transparent="0" />
+				<screen name="ArchiveDaysMenu" position="296,794" size="453,356" backgroundColor="#4a4b4c" flags="wfNoBorder" zPosition="1000" title="">
+					<widget name="archive_list" position="3,3" size="447,350" font="FootFont;36" itemHeight="70" foregroundColor="#00ffffff" foregroundColorSelected="#00ffff00" backgroundColor="#00262626" backgroundColorSelected="#00000033" scrollbarMode="showNever" enableWrapAround="0" transparent="0" />
 				</screen>"""
-			item_height = 58
+			item_height = 70
 		else:
 			if DreamOS():
 				self.skin = """
@@ -214,8 +241,19 @@ class ArchiveDaysMenu(Screen):
 			item_height = 44
 
 		display_list = [item[0] for item in list_data]
-		self["archive_list"] = MenuList(display_list, enableWrapAround=True)
-		self["archive_list"].l.setItemHeight(item_height)
+		if isUHD():
+			# WQHD: plugin font and palette (same as the settings menu), fixed left margin, vertically centered text
+			self["archive_list"] = MenuList([], enableWrapAround=True, content=eListboxPythonMultiContent)
+			self["archive_list"].l.setItemHeight(item_height)
+			self["archive_list"].l.setFont(0, gFont('FootFont', 36))
+			archive_rows = []
+			for txt in display_list:
+				archive_rows.append([MultiContentEntryText(),
+					MultiContentEntryText(pos=(20, 0), size=(393, item_height), font=0, flags=RT_HALIGN_LEFT | RT_VALIGN_CENTER, text=txt)])
+			self["archive_list"].setList(archive_rows)
+		else:
+			self["archive_list"] = MenuList(display_list, enableWrapAround=True)
+			self["archive_list"].l.setItemHeight(item_height)
 
 		self["actions"] = ActionMap(["DirectionActions", "FootOnsatActions", "ColorActions", "OkCancelActions"], {
 			"up": self.listUp,
@@ -581,16 +619,16 @@ class FootOnSat(Screen):
 				if self.link in (SPORTS | FOOTBALL):
 					res.append(MultiContentEntryPixmapAlphaBlend(pos=(70, 5), size=(160, 160), png=loadPNG(teamlog1)))
 					if config.plugins.FootOnSat.enableflag.value:
-						res.append(MultiContentEntryPixmapAlphaBlend(pos=(212, 70), size=(40, 30), png=loadPNG(flagTeam1)))
+						res.append(MultiContentEntryPixmapAlphaBlend(pos=(212, 75 if isUHD() else 70), size=(40, 30), png=loadPNG(flagTeam1)))
 				else:
-					res.append(MultiContentEntryPixmapAlphaBlend(pos=(420, 74), size=(40, 30), png=loadPNG(flagTeam1)))
+					res.append(MultiContentEntryPixmapAlphaBlend(pos=(420, 76 if isUHD() else 74), size=(40, 30), png=loadPNG(flagTeam1)))
 				# Score team 1
 				if self.link not in SPORTS:
 					if isUHD():
 						if self.link in FOOTBALL:
 							res.append(MultiContentEntryText(pos=(1020, 120), size=(50, 36), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team1_score), color=LIVECOLORE))
 						else:
-							res.append(MultiContentEntryText(pos=(500, 69), size=(50, 50), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team1_score), color=LIVECOLORE))
+							res.append(MultiContentEntryText(pos=(500, 63), size=(50, 50), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team1_score), color=LIVECOLORE))
 					else:
 						if self.link in FOOTBALL:
 							res.append(MultiContentEntryText(pos=(700, 120), size=(50, 36), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team1_score), color=LIVECOLORE))
@@ -607,7 +645,7 @@ class FootOnSat(Screen):
 					if self.link in (SPORTS | FOOTBALL):
 						res.append(MultiContentEntryPixmapAlphaBlend(pos=(1440, 5), size=(160, 160), png=loadPNG(teamlog2)))
 						if config.plugins.FootOnSat.enableflag.value:
-							res.append(MultiContentEntryPixmapAlphaBlend(pos=(1420, 70), size=(40, 30), png=loadPNG(flagTeam2)))
+							res.append(MultiContentEntryPixmapAlphaBlend(pos=(1420, 75), size=(40, 30), png=loadPNG(flagTeam2)))
 					else:
 						res.append(MultiContentEntryPixmapAlphaBlend(pos=(1550, 74), size=(40, 30), png=loadPNG(flagTeam2)))
 				else:
@@ -616,12 +654,12 @@ class FootOnSat(Screen):
 						if config.plugins.FootOnSat.enableflag.value:
 							res.append(MultiContentEntryPixmapAlphaBlend(pos=(1012, 70), size=(40, 30), png=loadPNG(flagTeam2)))
 					else:
-						res.append(MultiContentEntryPixmapAlphaBlend(pos=(1142, 70), size=(40, 30), png=loadPNG(flagTeam2)))
+						res.append(MultiContentEntryPixmapAlphaBlend(pos=(1550, 76), size=(40, 30), png=loadPNG(flagTeam2)))
 				# Score team 2
 				if self.link not in SPORTS:
 					if isUHD():
 						if self.link in FOOTBALL:
-							res.append(MultiContentEntryText(pos=(1110, 120), size=(50, 36), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team2_score), color=LIVECOLORE))
+							res.append(MultiContentEntryText(pos=(1490, 63), size=(50, 50), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team2_score), color=LIVECOLORE))
 						else:
 							res.append(MultiContentEntryText(pos=(1490, 69), size=(50, 50), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team2_score), color=LIVECOLORE))
 					else:
@@ -641,9 +679,9 @@ class FootOnSat(Screen):
 				# Match name
 				if isUHD():
 					if self.link in (SPORTS | FOOTBALL):
-						res.append(MultiContentEntryText(pos=(350, 69), size=(1070, 40), font=0, flags=RT_HALIGN_LEFT | RT_HALIGN_CENTER, text=str(match)))
+						res.append(MultiContentEntryText(pos=(262, 64), size=(1148, 50), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=cleanMatchName(match)))
 					else:
-						res.append(MultiContentEntryText(pos=(550, 69), size=(900, 40), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(match)))
+						res.append(MultiContentEntryText(pos=(550, 64), size=(900, 50), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(match)))
 				else:
 					if self.link in (SPORTS | FOOTBALL):
 						res.append(MultiContentEntryText(pos=(310, 66), size=(660, 36), font=0, flags=RT_HALIGN_LEFT | RT_VALIGN_CENTER, text=str(match)))
@@ -681,9 +719,9 @@ class FootOnSat(Screen):
 				# Competition name
 				if isUHD():
 					if self.link in (SPORTS | FOOTBALL):
-						res.append(MultiContentEntryText(pos=(350, 15), size=(1070, 40), font=0, flags=RT_HALIGN_LEFT | RT_VALIGN_CENTER, text=str(compet)))
+						res.append(MultiContentEntryText(pos=(350, 10), size=(1070, 50), font=0, flags=RT_HALIGN_LEFT | RT_VALIGN_CENTER, text=str(compet)))
 					else:
-						res.append(MultiContentEntryText(pos=(420, 15), size=(1180, 40), font=0, flags=RT_HALIGN_LEFT | RT_VALIGN_CENTER, text=str(compet)))
+						res.append(MultiContentEntryText(pos=(420, 10), size=(1180, 50), font=0, flags=RT_HALIGN_LEFT | RT_VALIGN_CENTER, text=str(compet)))
 				else:
 					if self.link in (SPORTS | FOOTBALL):
 						res.append(MultiContentEntryText(pos=(320, 15), size=(650, 36), font=0, flags=RT_HALIGN_LEFT | RT_VALIGN_CENTER, text=str(compet)))
@@ -763,8 +801,8 @@ class FootOnSat(Screen):
 			res.append(MultiContentEntryText()) # Starts the list item
 			# Text centered vertically (y=70 is roughly the center of 175 height item) and horizontally
 			res.append(MultiContentEntryText(
-				pos=(0, 70), 
-				size=(850 if isUHD() else 660, 48 if isUHD() else 36),
+				pos=(0, 57 if isUHD() else 70), 
+				size=(850 if isUHD() else 660, 60 if isUHD() else 36),
 				font=0, 
 				flags=RT_HALIGN_CENTER | RT_VALIGN_CENTER, 
 				text=no_schedules_text
@@ -1729,7 +1767,7 @@ class FootOnSat(Screen):
 		gList = []
 		self["list2"].l.setItemHeight(50)
 		if isUHD():
-			self["list2"].l.setFont(0, gFont('FootFont', 45))
+			self["list2"].l.setFont(0, gFont('FootFont', 36))
 		else:
 			self["list2"].l.setFont(0, gFont('FootFont', 30))
 		index = self['list1'].getSelectionIndex()
@@ -1740,7 +1778,7 @@ class FootOnSat(Screen):
 					if data['related_to'] == self.match:
 						list.append((str(data['channel']), str(data['sat']), str(data['freq']), str(data['encry']), str(data['link'])))
 						res.append(MultiContentEntryText())
-						res.append(MultiContentEntryText(pos=(7, 6), size=(510, 40), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(data['channel'])))
+						res.append(MultiContentEntryText(pos=(7, 0 if isUHD() else 6), size=(730 if isUHD() else 510, 50 if isUHD() else 40), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(data['channel'])))
 						gList.append(res)
 						res = []
 				except KeyError:
@@ -2592,9 +2630,22 @@ class TeamListScreen(Screen):
 		self.skin = SKIN_TeamListScreen
 		self.setTitle(title_text)
 		self.list_data = list_data
+		self["title_label"] = Label(title_text)
 		if debug_favorite: logdata("TeamListScreen", "Opened with title: %s, data count: %d" % (str(title_text), len(list_data)))
 		display_list = [item[0] if isinstance(item, tuple) else item for item in list_data]
-		self["list"] = MenuList(display_list)
+		if isUHD():
+			# WQHD: MultiContent list (string-content lists only accept setFont(font) on DreamOS), FootFont, 70 px rows,
+			# fixed left margin and vertically centered text
+			self["list"] = MenuList([], enableWrapAround=False, content=eListboxPythonMultiContent)
+			self["list"].l.setItemHeight(70)
+			self["list"].l.setFont(0, gFont('FootFont', 38))
+			team_rows = []
+			for txt in display_list:
+				team_rows.append([MultiContentEntryText(),
+					MultiContentEntryText(pos=(20, 0), size=(1334, 70), font=0, flags=RT_HALIGN_LEFT | RT_VALIGN_CENTER, text=txt)])
+			self["list"].setList(team_rows)
+		else:
+			self["list"] = MenuList(display_list)
 		self["actions"] = ActionMap(["OkCancelActions"], {
 			"ok": self.okClicked,
 			"cancel": self.cancelClicked
@@ -2669,11 +2720,19 @@ class MatchDetailsScreen(Screen):
 
 		for side, path, pos in [("home_team", flagTeam1, h_pos), ("away_team", flagTeam2, a_pos)]:
 			if self[side].instance:
+				size, x, y = flag_size, pos[0], pos[1]
+				if isUHD():
+					# WQHD: setScale(1) stretches the image to the widget, so fit the flag inside the box
+					# keeping its own aspect ratio and keep it centred where the box was
+					w, h = fitFlagSize(path, flag_size.width(), flag_size.height())
+					size = eSize(w, h)
+					x = pos[0] + (flag_size.width() - w) // 2
+					y = pos[1] + (flag_size.height() - h) // 2
 				# info: setScale(1) forces the image to stretch to the new widget size
 				self[side].instance.setScale(1)
-				self[side].instance.resize(flag_size)
+				self[side].instance.resize(size)
 				self[side].instance.setPixmapFromFile(path)
-				self[side].instance.move(ePoint(pos[0], pos[1]))
+				self[side].instance.move(ePoint(x, y))
 				self[side].instance.show()
 
 	def openMedia(self):
@@ -2750,20 +2809,20 @@ class MatchDetailsScreen(Screen):
 		if inc_js and 'incidents' in inc_js:
 			if isUHD():
 				ITEM_H = 65   # Row Height
-				FONT_S = 50    # Font Size
-				C_X    = 1200  # Minute X Position
-				T_W    = 100   # Minute Width
-				T_W_Y  = 9    # Vertical Offset
+				FONT_S = 42    # Font Size
+				C_X    = 1150  # Minute X Position
+				T_W    = 200   # Minute Width
+				T_W_Y  = 0    # Vertical Offset
 				# --- HOME SIDE ---
-				H_TXT_X = 300   # Home Player Name X
-				H_TXT_W = 785 # Home Player Name Width
+				H_TXT_X = 100   # Home Player Name X
+				H_TXT_W = 985 # Home Player Name Width
 				H_IMG_X = 1135 # Home Icon X
 				H_TXT_Y = 12    # Vertical Offset
 				# --- AWAY SIDE ---
 				A_IMG_X = 1300 # Away Icon X
 				A_TXT_X = 1392 # Away Player Name X
-				A_TXT_W = 785 # Away Player Name Width
-				A_TXT_Y  = 12  # Vertical Offset
+				A_TXT_W = 1050 # Away Player Name Width
+				A_TXT_Y  = 0  # Vertical Offset
 				# --- ICON SIZE ---
 				IMG_W  = 80    # Fixed Width
 				IMG_H  = 80    # Fixed Height
@@ -2909,7 +2968,7 @@ class MatchDetailsScreen(Screen):
 				if itype in ('separator_line', 'period'):
 					sep_w = 2462 if isUHD() else 1750
 					sep_x = 20 if isUHD() else 0
-					sep_y = 11 if isUHD() else 0
+					sep_y = 0
 					res.append(MultiContentEntryText(pos=(sep_x, sep_y), size=(sep_w, ITEM_H), font=0, flags=RT_HALIGN_CENTER|RT_VALIGN_CENTER, text=text, color=color))
 					gList.append(res)
 					continue
@@ -2990,16 +3049,16 @@ class MatchStatisticsScreen(Screen):
 		gList = []
 		if isUHD():
 			ITEM_H = 65   # Row Height: Increase to add space between rows
-			FONT_S = 50   # Font Size: Increase to make text bigger
+			FONT_S = 42   # Font Size: Increase to make text bigger
 			W_LIST = 2462 # Total width of the list box
 			W_LIST_X = 0  # Vertical Offset x 
-			W_LIST_Y = 5 # Vertical Offset Y
+			W_LIST_Y = 0 # Vertical Offset Y
 			HOME_X = 131  # Move Home value: Higher = Right, Lower = Left
-			HOME_Y = 5   # Vertical Offset
+			HOME_Y = 0   # Vertical Offset
 			NAME_X = 731 # Move Stat Name: Higher = Right, Lower = Left
 			NAME_Y = 5   # Vertical Offset
 			AWAY_X = 1930 # Move Away value: Higher = Right, Lower = Left
-			AWAY_Y = 5   # Vertical Offset
+			AWAY_Y = 0   # Vertical Offset
 			COL_W  = 400  # Width of the value boxes
 			NAME_W = 1000  # Width of the middle name box
 		else:
@@ -3188,13 +3247,13 @@ class MatchMediaScreen(Screen):
 		gList = []
 		if isUHD():
 			ITEM_H = 120             # Row Height: Increase to add space between rows
-			FONT_S = 50              # Font Size: Increase to make text bigger
+			FONT_S = 42              # Font Size: Increase to make text bigger
 			W_LIST = 2462            # Total width of the list box
-			W_LIST_Y = 22            # Vertical Offset
+			W_LIST_Y = 0            # Vertical Offset
 			X_OFF  = 40              # Left Padding for text
 			IMG_W, IMG_H = 100, 100  # info: Icon dimensions for UHD (100 is width, 100 is height)
 			X_TEXT = 200             # info: Start position for text after the icon in UHD
-			X_TEXT_Y = 8            # Vertical Offset
+			X_TEXT_Y = 0            # Vertical Offset
 		else:
 			ITEM_H = 80              # Row Height: Increase to add space between rows
 			FONT_S = 36              # Font Size: Increase to make text bigger
@@ -3260,7 +3319,10 @@ class MatchMediaScreen(Screen):
 					# info: Use LoadPixmap with size to force auto-scaling of the PNG file
 					ptr = loadPNG(icon_path)
 					if ptr:
-						res.append(MultiContentEntryPixmapAlphaBlend(pos=(X_OFF, (ITEM_H - IMG_H)//2), size=(IMG_W, IMG_H), png=ptr))
+						try:
+							res.append(MultiContentEntryPixmapAlphaBlend(pos=(X_OFF, (ITEM_H - IMG_H)//2), size=(IMG_W, IMG_H), png=ptr, flags=BT_SCALE))
+						except TypeError:
+							res.append(MultiContentEntryPixmapAlphaBlend(pos=(X_OFF, (ITEM_H - IMG_H)//2), size=(IMG_W, IMG_H), png=ptr))
 
 				# info: Draw the video title text after the fixed icon position
 				res.append(MultiContentEntryText(pos=(X_TEXT, X_TEXT_Y), size=(W_LIST - X_TEXT, ITEM_H), font=0, flags=RT_HALIGN_LEFT|RT_VALIGN_CENTER, text=display_text))
@@ -4320,7 +4382,7 @@ class StandingsScreen(Screen):
 					res = [ITEM_HEIGHT, MultiContentEntryText(pos=(450, 0), size=(960, ITEM_HEIGHT), font=0,
 												 flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(standing))]
 				else: # UHD skins
-					res = [ITEM_HEIGHT, MultiContentEntryText(pos=(0, 25), size=(2428, ITEM_HEIGHT), font=0,
+					res = [ITEM_HEIGHT, MultiContentEntryText(pos=(0, 0), size=(2428, ITEM_HEIGHT), font=0,
 												 flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(standing))]
 				gList.append(res)
 				continue
@@ -4367,7 +4429,7 @@ class StandingsScreen(Screen):
 				res.append(MultiContentEntryText(pos=(20, 0), size=(50, ITEM_HEIGHT), font=0,
 												 flags=RT_HALIGN_CENTER | RT_VALIGN_CENTER, text=str(club_idx)))
 			else:  # 2560
-				res.append(MultiContentEntryText(pos=(0, LOGO_Y_POS +13), size=(70, LOGO_SIZE_H), font=0,
+				res.append(MultiContentEntryText(pos=(0, 0), size=(70, ITEM_HEIGHT), font=0,
 												 flags=RT_HALIGN_CENTER | RT_VALIGN_CENTER, text=str(club_idx)))
 			club_idx += 1
 
@@ -4412,25 +4474,25 @@ class StandingsScreen(Screen):
 							res.append(MultiContentEntryPixmapAlphaBlend(pos=(LOGO_X_POS, LOGO_Y_POS), size=(LOGO_SIZE_H, LOGO_SIZE_H),
 												png=loadPNG(flagteam_png)))
 					# team name - increased width for better display
-					res.append(MultiContentEntryText(pos=(200, LOGO_Y_POS +13), size=(600, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(200, 0), size=(600, ITEM_HEIGHT), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team or "")))
 					# matches played - aligned with "Played" header
-					res.append(MultiContentEntryText(pos=(670, LOGO_Y_POS +13), size=(300, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(670, 0), size=(300, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(played or "")))
 					# wins - aligned with "Wins" header
-					res.append(MultiContentEntryText(pos=(970, LOGO_Y_POS +13), size=(260, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(970, 0), size=(260, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(wins or "")))
 					# losses - aligned with "Losses" header
-					res.append(MultiContentEntryText(pos=(1270, LOGO_Y_POS +13), size=(260, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1270, 0), size=(260, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(losses or "")))
 					# Streak - aligned with "Streak" header
-					res.append(MultiContentEntryText(pos=(1570, LOGO_Y_POS +13), size=(260, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1570, 0), size=(260, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(streak or "")))
 					# Difference (DIFF) - CORRETO: +24, -6
-					res.append(MultiContentEntryText(pos=(1870, LOGO_Y_POS +13), size=(260, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1870, 0), size=(260, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(diff or "")))
 					# Win Percentage (PCT)
-					res.append(MultiContentEntryText(pos=(2170, LOGO_Y_POS +13), size=(260, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(2170, 0), size=(260, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(pct or "")))
 			else:
 				if isFHD():
@@ -4477,31 +4539,31 @@ class StandingsScreen(Screen):
 							res.append(MultiContentEntryPixmapAlphaBlend(pos=(LOGO_X_POS, LOGO_Y_POS), size=(LOGO_SIZE_H, LOGO_SIZE_H),
 				                                                       png=loadPNG(flagteam_png)))
 					# team name - increased width for better display
-					res.append(MultiContentEntryText(pos=(200, LOGO_Y_POS +13), size=(550, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(200, 0), size=(550, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team or "")))
 					# matches played - aligned with "Played" header
-					res.append(MultiContentEntryText(pos=(630, LOGO_Y_POS +13), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(630, 0), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(played or "")))
 					# points - aligned with "Points" header
-					res.append(MultiContentEntryText(pos=(880, LOGO_Y_POS +13), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(880, 0), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(points or "")))
 					# wins - aligned with "Wins" header
-					res.append(MultiContentEntryText(pos=(1120, LOGO_Y_POS +13), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1120, 0), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(wins or "")))
 					# draws - aligned with "Draws" header
-					res.append(MultiContentEntryText(pos=(1375, LOGO_Y_POS +13), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1375, 0), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(draws or "")))
 					# losses - aligned with "Losses" header
-					res.append(MultiContentEntryText(pos=(1610, LOGO_Y_POS +13), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1610, 0), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(losses or "")))
 					# goals scored - aligned with "Goals Scored" header
-					res.append(MultiContentEntryText(pos=(1865, LOGO_Y_POS +13), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1865, 0), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(goals_scored or "")))
 					# goals conceded - aligned with "Conceded" header
-					res.append(MultiContentEntryText(pos=(2075, LOGO_Y_POS +13), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(2075, 0), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(goals_conceded or "")))
 					# goal diff - aligned with "Difference" header
-					res.append(MultiContentEntryText(pos=(2265, LOGO_Y_POS +13), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(2265, 0), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(goal_diff or "")))
 			gList.append(res)
 

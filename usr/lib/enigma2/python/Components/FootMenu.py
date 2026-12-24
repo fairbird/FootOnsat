@@ -20,6 +20,19 @@ except ImportError:
 	BT_ALIGN_CENTER = 0
 	BT_KEEP_ASPECT_RATIO = 0
 
+# --- Page dots (FootIcons glyphs) offset on WQHD ---
+# The three page dots are text glyphs, so the visible dots are not drawn exactly where the label is centred.
+# Measured on 2560x1440 screenshots: on OpenATV they are 7.5 px to the right of the centre of the tile grid and
+# 4 px above the centre of the skin pill; on DreamOS they are 1.5 px to the right. The offset is applied to the label.
+if reswidth == 2560:
+	if fileExists("/var/lib/dpkg/status"):
+		PAGER_DX, PAGER_DY = -1, 0	# DreamOS
+	else:
+		PAGER_DX, PAGER_DY = -8, 4	# Open source
+else:
+	PAGER_DX, PAGER_DY = 0, 0
+
+
 # --- Safe wrappers for backward compatibility ---
 def mcentry_pixmap(pos, size, png, flags=None):
 	try:
@@ -137,7 +150,7 @@ class FlexibleMenu(GUIComponent):
 		elif reswidth == 2560:
 		      self.pagelabel.setFont(gFont("FootIcons", 40))
 		      self.pagelabel.setBackgroundColor(parseColor("#00000000"))
-		      self.pagelabel.move(ePoint(0, self.panelheight - 75))
+		      self.pagelabel.move(ePoint(PAGER_DX, self.panelheight - 75 + PAGER_DY))
 		      self.pagelabel.resize(eSize(1985, 46))
 		      self.pager_center.resize(eSize(0, 0))
 		      self.pager_center.setTransparent(1)
@@ -283,7 +296,7 @@ class FlexibleMenu(GUIComponent):
 					self.pager_left.hide()
 					self.pager_right.hide()
 					self.pager_center.show()
-					self.pagelabel.move(ePoint(0, self.panelheight - 75))
+					self.pagelabel.move(ePoint(PAGER_DX, self.panelheight - 75 + PAGER_DY))
 					self.pagelabel.resize(eSize(1985, 46))
 					self.pagelabel.setFont(gFont("FootIcons", 40))
 					self.pagelabel.setBackgroundColor(parseColor("#00000000"))
