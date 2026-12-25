@@ -186,12 +186,14 @@ if [ -d $PLUGIN_PATH ]; then
 		cp -a "$DB_FILE" "$TMP_DB" >/dev/null 2>&1
 	fi
 	echo ""
-#	echo "Backup current style ..."
+	echo "Backup current style ..."
+	mkdir -p "$TMP_ASSETS/icon/background" >/dev/null 2>&1
 #	mkdir -p "$TMP_ASSETS/compet" >/dev/null 2>&1
 #	mkdir -p "$TMP_ASSETS/skin" >/dev/null 2>&1
-#	cp -a "$ASSETS_PATH/compet/icons" "$TMP_ASSETS/compet" >/dev/null 2>&1
+#	cp -a "$ASSETS_PATH/compet/icon" "$TMP_ASSETS/compet" >/dev/null 2>&1
 #	cp -a "$ASSETS_PATH/skin" "$TMP_ASSETS" >/dev/null 2>&1
 #	cp -a "$ASSETS_PATH/icon" "$TMP_ASSETS" >/dev/null 2>&1
+	cp -a "$ASSETS_PATH/icon/background" "$TMP_ASSETS/icon/"
 #    echo "Remove old version."
 #    if [ "$OS" = "Opensource" ]; then
 #        opkg remove enigma2-plugin-extensions-footonsat
@@ -679,6 +681,9 @@ fi
 
 # Restore previous database and UI style if a fresh installation occurred
 if [ -d "$PLUGIN_PATH" ]; then
+	echo "Restore old background ..."
+	cp -a "$TMP_ASSETS/icon/background" "$ASSETS_PATH/icon/" >/dev/null 2>&1
+
 	if [ -f "$TMP_DB" ]; then
 		echo ""
 		echo "Restore old db ..."
