@@ -24,15 +24,44 @@ elif config.plugins.FootOnSat.backcolor.value == "yellow":
 	Box_on="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/Box_on_yellow.png"
 elif config.plugins.FootOnSat.backcolor.value == "green":
 	Box_on="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/Box_on_green.png"
+elif config.plugins.FootOnSat.backcolor.value == "radtransparent":
+	Box_on="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/Box_on_red_transparent.png"
+elif config.plugins.FootOnSat.backcolor.value == "bluetransparent":
+	Box_on="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/Box_on_blue_transparent.png"
+elif config.plugins.FootOnSat.backcolor.value == "whitetransparent":
+	Box_on="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/Box_on_white_transparent.png"
+elif config.plugins.FootOnSat.backcolor.value == "blacktransparent":
+	Box_on="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/Box_on_black_transparent.png"
+elif config.plugins.FootOnSat.backcolor.value == "yellowtransparent":
+	Box_on="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/Box_on_yellow_transparent.png"
+elif config.plugins.FootOnSat.backcolor.value == "greentransparent":
+	Box_on="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/Box_on_green_transparent.png"
 else:
 	Box_on="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/Box_on.png"
 
 
+_background_width, _background_height = getDesktopSize()
+
+Background = config.plugins.FootOnSat.background.value
+
+if Background != "disabled" and exists(Background):
+	Background = '<ePixmap position="0,0" zPosition="-30" size="%d,%d" pixmap="%s" scale="1" />' % (
+		_background_width,
+		_background_height,
+		Background
+	)
+else:
+	Background = ""
+
+
 SKIN_launcher = """
 <screen name="FootOnsatLauncher" position="0,0" size="1920,1080" backgroundColor="transparent" flags="wfNoBorder" title="MenuLauncher">
-    <widget name="menu" boxSize="240" activeSize="285" panelheight="570" itemPerPage="12" margin="30" itemPixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/Box_off.png" selPixmap="%s" position="center,center" size="1660,585" transparent="1"/>
-    <eLabel backgroundColor="#80000000" position="0,870" size="1920,130" />
-    <eLabel backgroundColor="#494f4f" position="0,1000" size="1920,130" />
+    %s
+    <widget name="menu" boxSize="240" activeSize="285" panelheight="570" itemPerPage="12" margin="30" __BOX_OFF__ selPixmap="%s" position="center,center" size="1660,585" transparent="1"/>
+    <eLabel backgroundColor="#80000000" position="0,870" size="1920,130" transparent="1" />
+    <eLabel backgroundColor="#494f4f" position="0,1000" size="1920,130" transparent="1" />
+    <ePixmap position="0,870" size="1920,130" zPosition="1" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/launcher_black_50.png" alphatest="blend" scale="1" />
+    <ePixmap position="0,1000" size="1920,130" zPosition="1" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/launcher_gray_80.png" alphatest="blend" scale="1" />
     <widget backgroundColor="#80000000" font="FootFont;33" foregroundColor="#00ffffff" halign="right" noWrap="1" position="403,944" render="Label" size="1180,40" source="session.Event_Now" transparent="1" valign="center" zPosition="5">
         <convert type="FootNextEventTime">TitleStartAndEndTime</convert>
     </widget>
@@ -46,7 +75,7 @@ SKIN_launcher = """
     <widget alphatest="blend" position="1645,868" render="FootPicon" size="220,132" source="session.CurrentService" zPosition="5">
         <convert type="ServiceName">Reference</convert>
     </widget>
-    <ePixmap alphatest="off" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/play_topbg.png" position="0,0" size="1920,200" zPosition="-12" transparent="1" />
+    <ePixmap alphatest="blend" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/play_topbg.png" position="0,0" size="1920,200" zPosition="-12" transparent="1" />
     <widget backgroundColor="#ff2c2d2b" font="FootFont;110" foregroundColor="#00ffffff" halign="right" position="1590,37" render="Label" size="170,150" source="global.CurrentTime" transparent="1" valign="top" zPosition="20">
         <convert type="ClockToText">Format: %%H</convert>
     </widget>
@@ -69,11 +98,13 @@ SKIN_launcher = """
     <widget backgroundColor="#494f4f" font="FootFont;25" foregroundColor="foreground" halign="center" name="blue" position="1440,1000" size="480,75" transparent="0" valign="center" zPosition="2" />
     <ePixmap alphatest="off" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/menu_FHD.png" position="20,1019" size="95,39" zPosition="5" transparent="1" />
 </screen>
-""" % Box_on
+""" % (Background, Box_on)
+SKIN_launcher = SKIN_launcher.replace("__BOX_OFF__", Box_off)
 
 SKIN_interface = """
 <screen name="footonsat" position="0,0" size="1920,1080" backgroundColor="transparent" flags="wfNoBorder" title="FootOnSat">
-    <ePixmap position="0,0" zPosition="-1" size="1920,1080" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/bglist.png"/>
+    %s
+    <ePixmap position="0,0" zPosition="-1" size="1920,1080" pixmap="__INTERFACE_BGLIST__" alphatest="blend" />
     <ePixmap position="0,0" zPosition="1" size="1920,70" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/infobar_top.png" alphatest="blend" />
     <eLabel position="1330,586" zPosition="5" size="60,60" text="&#xe333;" foregroundColor="#00ffffff" backgroundColor="#16000000" font="FootIcons;60" transparent="1"/>
     <eLabel position="1330,670" zPosition="5" size="60,60" text="&#xeb3a;" foregroundColor="#00ffffff" backgroundColor="#16000000" font="FootIcons;60" transparent="1" />
@@ -98,7 +129,8 @@ SKIN_interface = """
     <ePixmap position="575,885" zPosition="6" size="32,32" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/spin-down.png" alphatest="blend" />
     <ePixmap position="758,885" zPosition="6" size="32,32" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/spin-up.png" alphatest="blend" />
 </screen>
-"""
+""" % Background
+SKIN_interface = SKIN_interface.replace("__INTERFACE_BGLIST__", Interface_bglist)
 
 SKIN_FootOnsatNotif = """
 <screen name="LiveOnsatNotifScreen" position="550,40" zPosition="10" size="900,175" title="Notif" backgroundColor="#101c1c1c" flags="wfNoBorder">
@@ -115,7 +147,7 @@ SKIN_FootOnsatNotif = """
 SKIN_standings = """
 <screen name="StandingsScreen" position="0,0" size="1920,1080" backgroundColor="#16000000" flags="wfNoBorder" title="Standings">
   <ePixmap position="0,0" zPosition="1" size="1920,70" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/infobar_top.png" alphatest="blend"/>
- 
+    {10}
     <!-- Title -->
     <widget name="title" position="center,15" size="600,52" font="Regular;35" halign="center" foregroundColor="#00ffffff" backgroundColor="#16000000" transparent="1" zPosition="5"/>
 
@@ -140,12 +172,12 @@ SKIN_standings = """
     <widget name="key_red" position="45,990" size="600,40" font="Regular;28" halign="center" 
         	foregroundColor="#00ff2525" backgroundColor="#16000000" zPosition="5" transparent="1" />
 </screen>
-""".format(title196, title197, title198, title199, title200, title201, title202, title203, title204, title205)
+""".format(title196, title197, title198, title199, title200, title201, title202, title203, title204, title205, Background)
 
 SKIN_standingsbasketball = """
 <screen name="StandingsScreen" position="0,0" size="1920,1080" backgroundColor="#16000000" flags="wfNoBorder" title="Standings">
   <ePixmap position="0,0" zPosition="1" size="1920,70" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/infobar_top.png" alphatest="blend"/>
- 
+    {7}
     <!-- Title -->
     <widget name="title" position="center,15" size="600,52" font="Regular;35" halign="center" foregroundColor="#00ffffff" backgroundColor="#16000000" transparent="1" zPosition="5"/>
 
@@ -170,10 +202,11 @@ SKIN_standingsbasketball = """
     <widget name="key_red" position="45,990" size="600,40" font="Regular;28" halign="center" 
         foregroundColor="#00ff2525" backgroundColor="#16000000" zPosition="5" transparent="1" />
 </screen>
-""".format(title196, title197, title198, title200, title202, title205, title206)
+""".format(title196, title197, title198, title200, title202, title205, title206, Background)
 
 SKIN_MatchDetails = """
 <screen name="MatchDetailsScreen" position="0,0" size="1920,1080" title="Match Details" flags="wfNoBorder" backgroundColor="#16000000">
+    {2}
     <eLabel position="0,0" size="1920,120" backgroundColor="#003366" zPosition="0" />
     <widget name="title" position="40,20" size="1840,80" font="Regular;50" halign="center" valign="center" foregroundColor="#ffffff" backgroundColor="#003366" transparent="1" zPosition="1"/>
     
@@ -193,10 +226,11 @@ SKIN_MatchDetails = """
     <eLabel position="0,1076" size="1920,4" backgroundColor="#333333" />
     <widget name="key_red" position="40,1000" size="400,60" zPosition="1" font="Regular;34" halign="left" valign="center" backgroundColor="#101010" transparent="1" foregroundColor="red" />
 </screen>
-""".format(title179, title197)
+""".format(title179, title197, Background)
 
 SKIN_MatchStatistics = """
 <screen name="MatchStatisticsScreen" position="0,0" size="1920,1080" title="Match Statistics" flags="wfNoBorder" backgroundColor="#16000000">
+    {2}
     <eLabel position="0,0" size="1920,120" backgroundColor="#006633" zPosition="0" />
     <widget name="title" position="40,20" size="1840,80" font="Regular;50" halign="center" valign="center" foregroundColor="#ffffff" backgroundColor="#006633" transparent="1" zPosition="1" />
 	
@@ -210,10 +244,11 @@ SKIN_MatchStatistics = """
     <eLabel position="0,1076" size="1920,4" backgroundColor="#333333" />
     <widget name="key_red" position="40,1000" size="400,60" zPosition="1" font="Regular;34" halign="left" valign="center" backgroundColor="#101010" transparent="1" foregroundColor="red" />
 </screen>
-""".format(title171, title179)
+""".format(title171, title179, Background)
 
 SKIN_MatchMedia = """
 <screen name="MatchMediaScreen" position="0,0" size="1920,1080" title="Match Media" flags="wfNoBorder" backgroundColor="#16000000">
+    {2}
     <eLabel position="0,0" size="1920,120" backgroundColor="#660000" zPosition="0" />
     <widget name="title" position="40,20" size="1840,80" font="Regular;50" halign="center" valign="center" foregroundColor="#ffffff" backgroundColor="#660000" transparent="1" zPosition="1"/>
     
@@ -224,12 +259,13 @@ SKIN_MatchMedia = """
     <eLabel position="0,1076" size="1920,4" backgroundColor="#333333" />
     <widget name="key_red" position="40,1000" size="400,60" zPosition="1" font="Regular;34" halign="left" valign="center" backgroundColor="#101010" transparent="1" foregroundColor="red" />
 </screen>
-""".format(title177, title171)
+""".format(title177, title171, Background)
 
 if DreamOS():
 	SKIN_MenuFootOnSat = """
 		<screen name="MenuFootOnSat" position="0,0" size="1920,1080" backgroundColor="transparent" flags="wfNoBorder" title="MenuFootOnSat">
-			<ePixmap position="0,0" zPosition="-1" size="1920,1080" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/bglist.png"/>
+			__BACKGROUND__
+			<ePixmap position="0,0" zPosition="-1" size="1920,1080" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/bglist.png" alphatest="blend"/>
 			<ePixmap position="0,0" zPosition="1" size="1920,70" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/infobar_top.png" alphatest="blend" />
 			<eLabel position="143,920" size="300,3" backgroundColor="#FF0000" zPosition="5" />
 			<eLabel position="514,920" size="300,3" backgroundColor="#00FF00" zPosition="5" />
@@ -244,11 +280,12 @@ if DreamOS():
 				<convert type="ClockToText">Format:%d-%m-%Y&#160;%H:%M:%S</convert>
 			</widget>
 		</screen>
-	"""
+	""" .replace("__BACKGROUND__", Background)
 else:
 	SKIN_MenuFootOnSat = """
 		<screen name="MenuFootOnSat" position="0,0" size="1920,1080" backgroundColor="transparent" flags="wfNoBorder" title="MenuFootOnSat">
-			<ePixmap position="0,0" zPosition="-1" size="1920,1080" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/bglist.png"/>
+			__BACKGROUND__
+			<ePixmap position="0,0" zPosition="-1" size="1920,1080" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/bglist.png" alphatest="blend"/>
 			<ePixmap position="0,0" zPosition="1" size="1920,70" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/infobar_top.png" alphatest="blend" />
 			<eLabel position="143,920" size="300,3" backgroundColor="#FF0000" zPosition="5" />
 			<eLabel position="514,920" size="300,3" backgroundColor="#00FF00" zPosition="5" />
@@ -263,7 +300,7 @@ else:
 				<convert type="ClockToText">Format:%d-%m-%Y     %H:%M:%S</convert>
 			</widget>
 		</screen>
-	"""
+	""" .replace("__BACKGROUND__", Background)
 
 SKIN_SelectionScreen = """
 <screen name="SelectionScreen" position="center,center" size="738,524" title="Select Options">

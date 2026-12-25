@@ -1,1 +1,7 @@
-- Fix YouTube Playback and Extracted Stream URL Validation
+- Improve Interface Design and Display Settings
+
+* Custom Background Image Selection with Preview: Place your preferred background images in assets/icon/background/ inside the FootOnSat plugin directory, then select any available image from the plugin settings. Supported formats: .png, .jpg, .jpeg, and .svg. A preview of the selected image is displayed in the settings menu. You can also choose Disabled to use no custom background.
+* Unselected Section Background Control: Add an option to show or hide Box_off.png behind unselected sections, while keeping section icons and the selected frame unchanged.
+* Transparent Selected Section Styles: Add new transparent color styles for selected sections: Red, Blue, White, Black, Yellow, and Green.
+* Interface Background Selection with Preview: Choose between bglist2.png (Grey) and bglist2_trans_black.png (Black transparent), with a preview displayed in the settings menu.
+* Clean Background Selection Names: Display image filenames without their extensions (.png, .jpg, etc.) in the background selection list.

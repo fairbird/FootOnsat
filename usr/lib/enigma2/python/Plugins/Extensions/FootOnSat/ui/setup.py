@@ -197,6 +197,23 @@ def get_foot_font_path():
 	return FONT_DEFAULT_PATH
 
 
+def get_background_choices():
+	background_dir = resolveFilename(SCOPE_PLUGINS, "Extensions/FootOnSat/assets/icon/background")
+	choices = [("disabled", title382)]
+
+	try:
+		for filename in sorted(os.listdir(background_dir)):
+			if os.path.splitext(filename)[1].lower() in (".png", ".jpg", ".jpeg", ".svg"):
+				filepath = join(background_dir, filename)
+				if isfile(filepath):
+					display_name = filename.rsplit(".", 1)[0]
+					choices.append((filepath, display_name))
+	except Exception:
+		pass
+
+	return choices
+
+
 config.plugins.FootOnSat.showplugin = ConfigText(default="")
 config.plugins.FootOnSat.live_events = ConfigText(default="")
 config.plugins.FootOnSat.keyname = ConfigText(default=title340)
@@ -220,6 +237,21 @@ config.plugins.FootOnSat.debug_MatchMedia = ConfigYesNo(default=False)
 config.plugins.FootOnSat.debug_MatchDetails = ConfigYesNo(default=False)
 config.plugins.FootOnSat.debug_MatchStatistics = ConfigYesNo(default=False)
 config.plugins.FootOnSat.font = ConfigSelection(default="default", choices=get_font_choices())
+config.plugins.FootOnSat.background = ConfigSelection(default="disabled", choices=get_background_choices())
+config.plugins.FootOnSat.show_box_off = ConfigYesNo(default=True)
+Box_off = 'itemPixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/Box_off.png"' \
+if config.plugins.FootOnSat.show_box_off.value else ""
+config.plugins.FootOnSat.interface_bglist = ConfigSelection(
+	default="bglist.png",
+	choices=[
+		("bglist_trans_black.png", "Black Glass Transparent"),
+		("bglist.png", "Grey")
+	]
+)
+Interface_bglist = resolveFilename(
+	SCOPE_PLUGINS,
+	"Extensions/FootOnSat/assets/icon/%s" % config.plugins.FootOnSat.interface_bglist.value
+)
 config.plugins.FootOnSat.backcolor = ConfigSelection(default = "default", choices = [
 	("default", "%s" % title21),
 	("rad", "%s" % title1),
@@ -227,7 +259,13 @@ config.plugins.FootOnSat.backcolor = ConfigSelection(default = "default", choice
 	("white", "%s" % title2),
 	("black", "%s" % title4),
 	("yellow", "%s" % title307),
-	("green", "%s" % title3)
+	("green", "%s" % title3),
+	("radtransparent", "%s" % title386),
+	("bluetransparent", "%s" % title387),
+	("whitetransparent", "%s" % title388),
+	("blacktransparent", "%s" % title389),
+	("yellowtransparent", "%s" % title390),
+	("greentransparent", "%s" % title391)
 	])
 config.plugins.FootOnSat.pluginicon = ConfigSelection(default = "logo1", choices = [
 	("logo1", "%s 1" % title0),
@@ -660,6 +698,8 @@ class MenuFootOnSat(ConfigListScreen, Screen):
 		ConfigListScreen.__init__(self, self.list)
 		self.skin = SKIN_MenuFootOnSat
 
+		config.plugins.FootOnSat.background.setChoices(get_background_choices(), default="disabled")
+
 		self["setupActions"] = ActionMap(["FootOnsatActions"],
 		{
 			"cancel": self.cancel,
@@ -680,6 +720,8 @@ class MenuFootOnSat(ConfigListScreen, Screen):
 		self.old_WakingUp = config.plugins.FootOnSat.WakingUp.value
 		self.icons_value = config.plugins.FootOnSat.icons.value
 		self.backcolor = config.plugins.FootOnSat.backcolor.value
+		self.interface_bglist = config.plugins.FootOnSat.interface_bglist.value
+		self.show_box_off = config.plugins.FootOnSat.show_box_off.value
 		self.pluginicon = config.plugins.FootOnSat.pluginicon.value
 		self.debug_ZAP = config.plugins.FootOnSat.debug_ZAP.value
 		self.debug_Notif = config.plugins.FootOnSat.debug_Notif.value
@@ -692,6 +734,7 @@ class MenuFootOnSat(ConfigListScreen, Screen):
 		self.debug_MatchStatistics = config.plugins.FootOnSat.debug_MatchStatistics.value
 		self.old_installpath = config.plugins.FootOnSat.installpath.value
 		self.old_font = config.plugins.FootOnSat.font.value
+		self.old_background = config.plugins.FootOnSat.background.value
 		self.font_preview_aliases = {}
 		self.getToneFile()
 		self.onLayoutFinish.append(self.applyFontPreview)
@@ -781,9 +824,13 @@ class MenuFootOnSat(ConfigListScreen, Screen):
 		self.list.append(getConfigListEntry(_("%s") % title35, config.plugins.FootOnSat.updateonline, _("%s") % title36))
 		self.list.append(getConfigListEntry(_("%s") % title37, config.plugins.FootOnSat.updatebannersonline, _("%s") % title38))
 		self.list.append(getConfigListEntry(_("%s") % title39, config.plugins.FootOnSat.pluginicon, _("%s") % title40))
+		self.list.append(getConfigListEntry(title394))
 		self.list.append(getConfigListEntry(_("%s") % title41, config.plugins.FootOnSat.icons, _("%s") % title42))
 		if config.plugins.FootOnSat.icons.value != "icons_renkli":
 			self.list.append(getConfigListEntry(_("%s") % title304, config.plugins.FootOnSat.backcolor, _("%s") % title305))
+		self.list.append(getConfigListEntry(_("%s") % title392, config.plugins.FootOnSat.interface_bglist, _("%s") % title393))
+		self.list.append(getConfigListEntry(_("%s") % title384, config.plugins.FootOnSat.show_box_off, _("%s") % title385))
+		self.list.append(getConfigListEntry(_("%s") % title381, config.plugins.FootOnSat.background, _("%s") % title383))
 		self.list.append(getConfigListEntry(_("%s") % title367, config.plugins.FootOnSat.font, _("%s") % title368))
 		self.list.append(getConfigListEntry(title92))
 		self.list.append(getConfigListEntry(_("%s") % title43, config.plugins.FootOnSat.enableflag, _("%s") % title44))
@@ -867,7 +914,7 @@ class MenuFootOnSat(ConfigListScreen, Screen):
 			self.list.append((_("%s") % title71, config.plugins.FootOnSat.player, _("%s") % title72))
 		else:
 			self.list.append((_("%s") % title73, config.plugins.FootOnSat.playmethod, _("%s") % title74))
-			
+
 		self.list.append(getConfigListEntry(title346))
 		self.list.append(getConfigListEntry(_("%s") % title347, config.plugins.FootOnSat.backup_enabled, _(title360)))
 		if config.plugins.FootOnSat.backup_enabled.value:
@@ -877,7 +924,7 @@ class MenuFootOnSat(ConfigListScreen, Screen):
 			custom_text = title340 if not custom_val else title358 % len(custom_val.split(','))
 			self.backup_custom_display = ConfigSelection(default=custom_text, choices=[(custom_text, custom_text)])
 			self.list.append(getConfigListEntry(_("%s") % title349, self.backup_custom_display, _(title362)))
-			
+
 		self.list.append(getConfigListEntry(title96))
 		self.list.append(getConfigListEntry(_("%s") % title75, config.plugins.FootOnSat.debug_ZAP, _("%s") % title76))
 		self.list.append(getConfigListEntry(_("%s") % title77, config.plugins.FootOnSat.debug_Notif, _("%s") % title78))
@@ -1044,7 +1091,10 @@ class MenuFootOnSat(ConfigListScreen, Screen):
 				return
 			index = cur[1].value if hasattr(cur[1], "value") else None
 			pic = None
-			if index == "icons_default":
+			if cur[1] == config.plugins.FootOnSat.background:
+				if index != "disabled":
+					pic = index
+			elif index == "icons_default":
 				pic = resolveFilename(SCOPE_PLUGINS, 'Extensions/FootOnSat/assets/compet/preview/icons_default.png')
 			elif index == "icons_buwalla":
 				pic = resolveFilename(SCOPE_PLUGINS, 'Extensions/FootOnSat/assets/compet/preview/icons_buwalla.png')
@@ -1079,7 +1129,23 @@ class MenuFootOnSat(ConfigListScreen, Screen):
 			elif index == "yellow":
 				pic = resolveFilename(SCOPE_PLUGINS, 'Extensions/FootOnSat/assets/icon/Box_on_yellow.png')
 			elif index == "green":
-				pic = resolveFilename(SCOPE_PLUGINS, 'Extensions/FootOnSat/assets/icon/Box_on_green.png')
+				pic = resolveFilename(SCOPE_PLUGINS, 'Extensions/FootOnSat/assets/icon/Box_on_green.png')			
+			elif index == "radtransparent":
+				pic = resolveFilename(SCOPE_PLUGINS, 'Extensions/FootOnSat/assets/icon/Box_on_red_transparent.png')
+			elif index == "bluetransparent":
+				pic = resolveFilename(SCOPE_PLUGINS, 'Extensions/FootOnSat/assets/icon/Box_on_blue_transparent.png')
+			elif index == "whitetransparent":
+				pic = resolveFilename(SCOPE_PLUGINS, 'Extensions/FootOnSat/assets/icon/Box_on_white_transparent.png')
+			elif index == "blacktransparent":
+				pic = resolveFilename(SCOPE_PLUGINS, 'Extensions/FootOnSat/assets/icon/Box_on_black_transparent.png')
+			elif index == "yellowtransparent":
+				pic = resolveFilename(SCOPE_PLUGINS, 'Extensions/FootOnSat/assets/icon/Box_on_yellow_transparent.png')
+			elif index == "greentransparent":
+				pic = resolveFilename(SCOPE_PLUGINS, 'Extensions/FootOnSat/assets/icon/Box_on_green_transparent.png')
+			elif index == "bglist_trans_black.png":
+				pic = resolveFilename(SCOPE_PLUGINS, 'Extensions/FootOnSat/assets/icon/bglist_trans_black.png')
+			elif index == "bglist.png":
+				pic = resolveFilename(SCOPE_PLUGINS, 'Extensions/FootOnSat/assets/icon/bglist.png')
 			if pic and self['Picture'].instance and exists(pic):
 				self["Picture"].instance.setScale(1)
 				self["Picture"].instance.setPixmapFromFile(pic)
@@ -1232,6 +1298,15 @@ class MenuFootOnSat(ConfigListScreen, Screen):
 
 		# Check if plugin font has actually changed
 		if self.old_font != config.plugins.FootOnSat.font.value: Restart_changed = True
+
+		# Check if plugin background has actually changed
+		if self.old_background != config.plugins.FootOnSat.background.value: Restart_changed = True
+
+		# Check if plugin show_box_off has actually changed
+		if self.show_box_off != config.plugins.FootOnSat.show_box_off.value: Restart_changed = True
+
+		# Check if plugin interface_bglist has actually changed
+		if self.interface_bglist != config.plugins.FootOnSat.interface_bglist.value: Restart_changed = True
 
 		# Handle icons download and set Restart_changed flag
 		if self.icons_value != config.plugins.FootOnSat.icons.value:
