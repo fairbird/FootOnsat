@@ -54,6 +54,8 @@ class FootOnsatLauncher(Screen):
 			"yellow": self.keyYellow,
 			"cancel": self.exit,
 			"menu": self.showMenu,
+			"Forward": self.increaseIconCount,
+			"Backward": self.decreaseIconCount,
 		}, -1)
 		self['menu'] = FlexibleMenu([])
 		self["menu"].onSelectionChanged.append(self.selectionChanged)
@@ -202,6 +204,12 @@ class FootOnsatLauncher(Screen):
 			self.menuList = list(tmp_list)
 			self["menu"].setList(self.menuList)
 
+	def increaseIconCount(self):
+		self["menu"].changeDensity(1)
+
+	def decreaseIconCount(self):
+		self["menu"].changeDensity(-1)
+
 	def selectionChanged(self):
 		if self.sort_mode and len(self.menuList) > 0:
 			selection = self["menu"].getCurrent()[0]
@@ -210,7 +218,7 @@ class FootOnsatLauncher(Screen):
 			else:
 				self["yellow"].setText(title207)
 		else:
-			self["yellow"].setText("")
+			self["yellow"].setText(title395)
 		if len(self.menuList) > 0:
 			curr = self["menu"].getCurrent()
 			if curr:
@@ -236,7 +244,7 @@ class FootOnsatLauncher(Screen):
 	def toggleSortMode(self):
 		if self.sort_mode:
 			self["green"].setText("")
-			self["yellow"].setText("")
+			self["yellow"].setText(title395)
 			self["blue"].setText(title190)
 			self.sort_mode = False
 			i = 10

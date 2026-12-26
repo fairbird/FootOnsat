@@ -1,4 +1,5 @@
-from Components.config import config
+# -*- coding: utf-8 -*-
+from Components.config import config, configfile
 from Components.GUIComponent import GUIComponent
 from Components.MultiContent import MultiContentEntryText , MultiContentEntryPixmap, MultiContentEntryPixmapAlphaTest
 from enigma import eListboxPythonMultiContent, eListbox, ePixmap, eLabel, eSize, ePoint, gFont, getDesktop
@@ -8,9 +9,7 @@ from skin import parseColor
 import math
 
 from sys import version_info
-
 PY3 = version_info[0] == 3
-
 reswidth = getDesktop(0).size().width()
 
 try:
@@ -123,6 +122,16 @@ class FlexibleMenu(GUIComponent):
 				self.selPixmap = LoadPixmap(value)
 			else:
 				attribs.append((attrib, value))
+		self.default_layout = (
+			self.itemPerPage,
+			self.columns,
+			self.margin,
+			self.boxwidth,
+			self.boxheight,
+			self.activeboxwidth,
+			self.activeboxheight
+		)
+		self.density_index = 1
 		self.l.setFont(0, gFont("FootFont", 23))
 		self.l.setItemHeight(self.panelheight)
 		self.pager_left.resize(eSize(20, 20))
@@ -156,7 +165,12 @@ class FlexibleMenu(GUIComponent):
 		      self.pager_center.setTransparent(1)
 
 		self.skinAttributes = attribs
-		self.buildEntry()
+		saved_density = config.plugins.FootOnSat.iconDensity.value
+		if saved_density != 1:
+			self.total_pages = 2
+			self.changeDensity(saved_density - 1)
+		else:
+			self.buildEntry()
 		return GUIComponent.applySkin(self, desktop, parent)
 
 	GUI_WIDGET = eListbox
@@ -184,14 +198,82 @@ class FlexibleMenu(GUIComponent):
 		if self.instance:
 			self.setL(True)
 
+	def changeDensity(self, direction):
+		if direction > 0 and self.total_pages <= 1:
+			return
+
+		target = self.density_index + direction
+		target = max(-5, target)
+		self.density_index = target
+		config.plugins.FootOnSat.iconDensity.value = target
+		config.plugins.FootOnSat.iconDensity.save()
+		configfile.save()
+
+		if target == 1:
+			(
+				self.itemPerPage,
+				self.columns,
+				self.margin,
+				self.boxwidth,
+				self.boxheight,
+				self.activeboxwidth,
+				self.activeboxheight
+			) = self.default_layout
+		else:
+			if target < 1:
+				if target <= -5:
+					columns, rows = 1, 1
+				elif target == -4:
+					columns, rows = 2, 1
+				else:
+					columns = max(1, 5 + target)
+					rows = 2
+				items = columns * rows
+				margin, extra = 18, 24
+			else:
+				base_columns = 10 if reswidth >= 2560 else 8
+				columns = base_columns + target - 2
+				rows = 3
+				items = columns * rows
+				margin, extra = 10, 20
+
+			max_width = (self.listWidth - (columns - 1) * margin - extra) // columns
+			max_height = (self.panelheight - (rows - 1) * margin - extra) // rows
+			box_size = max(1, min(max_width, max_height))
+
+			box_width = max(1, max_width) if target < 0 and columns > 1 else box_size
+
+			self.itemPerPage = items
+			self.columns = columns
+			self.margin = margin
+			self.boxwidth = box_width
+			self.boxheight = box_size
+			self.activeboxwidth = box_width + extra
+			self.activeboxheight = box_size + extra
+
+		self.entries.clear()
+		self.buildEntry()
+		self.selectionChanged()
+
 	def buildEntry(self):
 		if len(self.list) > 0:
 			width = self.boxwidth + self.margin
 			height = self.boxheight + self.margin
 			xoffset = ((self.activeboxwidth - self.boxwidth) // 2) if self.activeboxwidth > self.boxwidth else 0
 			yoffset = ((self.activeboxheight - self.boxheight) // 2) if self.activeboxheight > self.boxheight else 0
-			x = 0
-			y = 0
+			start_x = 0
+			start_y = 0
+
+			if self.density_index != 1:
+				rows = int(math.ceil(float(self.itemPerPage) / self.columns))
+				grid_width = (self.columns - 1) * width + self.activeboxwidth
+				grid_height = (rows - 1) * height + self.activeboxheight
+
+				start_x = max(0, (self.listWidth - grid_width) // 2)
+				start_y = max(0, (self.panelheight - grid_height) // 2)
+
+			x = start_x
+			y = start_y
 			count = 0
 			page = 1
 			list_dummy = []
@@ -206,7 +288,8 @@ class FlexibleMenu(GUIComponent):
 				if count > self.itemPerPage - 1:
 					count = 0
 					page += 1
-					y = 0
+					x = start_x
+					y = start_y
 				logo = None
 				logoPath = resolveFilename(SCOPE_PLUGINS, "Extensions/FootOnSat/assets/compet/icons/{}.png".format(elem[0]))
 				if fileExists(logoPath):
@@ -236,7 +319,7 @@ class FlexibleMenu(GUIComponent):
 				list_dummy.append(elem[0])
 				if len(list_dummy) == self.columns:
 					list_dummy[:] = []
-					x = 0
+					x = start_x
 					y += height
 				count += 1
 			self.setL()
