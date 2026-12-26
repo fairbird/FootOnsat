@@ -426,9 +426,11 @@ package_installed() {
 }
 
 if [ "$OS" = "DreamOS" ]; then
-	if ! package_installed "enigma2-plugin-systemplugins-serviceapp-dreamos" || ! package_installed "exteplayer3-dreamos"; then
-		echo " Downloading serviceapp + exteplayer3 For DreamOS ......"
-		wget https://raw.githubusercontent.com/Blacker91/serviceapp-dreamos/dreamos/installer.sh -O - | /bin/sh > /dev/null 2>&1
+	if [ ! "$DEVICE" = "arm64" ]; then
+		if ! package_installed "enigma2-plugin-systemplugins-serviceapp-dreamos" || ! package_installed "exteplayer3-dreamos"; then
+			echo " Downloading serviceapp + exteplayer3 For DreamOS ......"
+			wget https://raw.githubusercontent.com/Blacker91/serviceapp-dreamos/dreamos/installer.sh -O - | /bin/sh > /dev/null 2>&1
+		fi
 	fi
 else
 	if ! package_installed "enigma2-plugin-systemplugins-serviceapp" || ! package_installed "exteplayer3"; then
