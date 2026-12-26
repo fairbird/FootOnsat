@@ -159,10 +159,12 @@ class FlexibleMenu(GUIComponent):
 		elif reswidth == 2560:
 		      self.pagelabel.setFont(gFont("FootIcons", 40))
 		      self.pagelabel.setBackgroundColor(parseColor("#00000000"))
-		      self.pagelabel.move(ePoint(PAGER_DX, self.panelheight - 75 + PAGER_DY))
+		      self.pagelabel.move(ePoint((self.listWidth - 1985) // 2 + PAGER_DX, self.panelheight - 75 + PAGER_DY))
 		      self.pagelabel.resize(eSize(1985, 46))
 		      self.pager_center.resize(eSize(0, 0))
-		      self.pager_center.setTransparent(1)
+		      self.pager_center.setTransparent(0)
+		      self.pager_center.setBackgroundColor(parseColor("#50494f4f"))
+		      self.pager_center.setCornerRadius(25, 15)
 
 		self.skinAttributes = attribs
 		saved_density = config.plugins.FootOnSat.iconDensity.value
@@ -202,7 +204,12 @@ class FlexibleMenu(GUIComponent):
 		if direction > 0 and self.total_pages <= 1:
 			return
 
-		target = self.density_index + direction
+		if reswidth >= 2560 and direction < 0 and self.itemPerPage == self.default_layout[0]:
+			self.density_index = 1
+			target = 0
+		else:
+			target = self.density_index + direction
+
 		target = max(-5, target)
 		self.density_index = target
 		config.plugins.FootOnSat.iconDensity.value = target
@@ -237,11 +244,12 @@ class FlexibleMenu(GUIComponent):
 				items = columns * rows
 				margin, extra = 10, 20
 
+			layout_height = self.panelheight - (100 if reswidth >= 2560 else 0)
 			max_width = (self.listWidth - (columns - 1) * margin - extra) // columns
-			max_height = (self.panelheight - (rows - 1) * margin - extra) // rows
+			max_height = (layout_height - (rows - 1) * margin - extra) // rows
 			box_size = max(1, min(max_width, max_height))
 
-			box_width = max(1, max_width) if target < 0 and columns > 1 else box_size
+			box_width = max(1, max_width) if columns > 1 and (target < 0 or (reswidth >= 2560 and target == 0)) else box_size
 
 			self.itemPerPage = items
 			self.columns = columns
@@ -263,14 +271,14 @@ class FlexibleMenu(GUIComponent):
 			yoffset = ((self.activeboxheight - self.boxheight) // 2) if self.activeboxheight > self.boxheight else 0
 			start_x = 0
 			start_y = 0
+			rows = int(math.ceil(float(self.itemPerPage) / self.columns))
+			grid_width = (self.columns - 1) * width + self.activeboxwidth
+			start_x = max(0, (self.listWidth - grid_width) // 2)
 
 			if self.density_index != 1:
-				rows = int(math.ceil(float(self.itemPerPage) / self.columns))
-				grid_width = (self.columns - 1) * width + self.activeboxwidth
+				layout_height = self.panelheight - (100 if reswidth >= 2560 else 0)
 				grid_height = (rows - 1) * height + self.activeboxheight
-
-				start_x = max(0, (self.listWidth - grid_width) // 2)
-				start_y = max(0, (self.panelheight - grid_height) // 2)
+				start_y = max(0, (layout_height - grid_height) // 2)
 
 			x = start_x
 			y = start_y
@@ -374,12 +382,15 @@ class FlexibleMenu(GUIComponent):
 				x2 = (self.listWidth // 2) + (w-16)
 				y = self.panelheight - 10
 				if reswidth >= 2560:
-					self.pager_center.resize(eSize(x2 - x1, 46))
-					self.pager_center.move(ePoint((self.listWidth // 2) - w + 20, self.panelheight - 75))
+					pager_width = max(168, x2 - x1 + 56)
+					pager_x = (self.listWidth - pager_width) // 2
+					pager_y = self.panelheight - 75 + PAGER_DY
+					self.pager_center.resize(eSize(pager_width, 46))
+					self.pager_center.move(ePoint(pager_x, pager_y))
 					self.pager_left.hide()
 					self.pager_right.hide()
 					self.pager_center.show()
-					self.pagelabel.move(ePoint(PAGER_DX, self.panelheight - 75 + PAGER_DY))
+					self.pagelabel.move(ePoint((self.listWidth - 1985) // 2 + PAGER_DX, self.panelheight - 75 + PAGER_DY))
 					self.pagelabel.resize(eSize(1985, 46))
 					self.pagelabel.setFont(gFont("FootIcons", 40))
 					self.pagelabel.setBackgroundColor(parseColor("#00000000"))
