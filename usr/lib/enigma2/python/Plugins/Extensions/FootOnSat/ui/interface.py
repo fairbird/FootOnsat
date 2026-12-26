@@ -659,7 +659,7 @@ class FootOnSat(Screen):
 				if self.link not in SPORTS:
 					if isUHD():
 						if self.link in FOOTBALL:
-							res.append(MultiContentEntryText(pos=(1490, 63), size=(50, 50), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team2_score), color=LIVECOLORE))
+							res.append(MultiContentEntryText(pos=(1110, 120), size=(50, 36), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team2_score), color=LIVECOLORE))
 						else:
 							res.append(MultiContentEntryText(pos=(1490, 69), size=(50, 50), font=0, flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team2_score), color=LIVECOLORE))
 					else:
@@ -2817,7 +2817,7 @@ class MatchDetailsScreen(Screen):
 				H_TXT_X = 100   # Home Player Name X
 				H_TXT_W = 985 # Home Player Name Width
 				H_IMG_X = 1135 # Home Icon X
-				H_TXT_Y = 12    # Vertical Offset
+				H_TXT_Y = 0    # Vertical Offset
 				# --- AWAY SIDE ---
 				A_IMG_X = 1300 # Away Icon X
 				A_TXT_X = 1392 # Away Player Name X
@@ -2826,7 +2826,7 @@ class MatchDetailsScreen(Screen):
 				# --- ICON SIZE ---
 				IMG_W  = 80    # Fixed Width
 				IMG_H  = 80    # Fixed Height
-				IMG_Y  = -4    # Vertical Offset
+				IMG_Y  = -7    # Vertical Offset
 			else:
 				ITEM_H = 70    # Row Height
 				FONT_S = 36    # Font Size
@@ -4369,7 +4369,7 @@ class StandingsScreen(Screen):
 
 		self["standings_list"].l.setItemHeight(ITEM_HEIGHT)
 		if isUHD():
-			self["standings_list"].l.setFont(0, gFont('FootFont', 32))
+			self["standings_list"].l.setFont(0, gFont('FootFont', 40))
 		else:
 			self["standings_list"].l.setFont(0, gFont('FootFont', 28))
 
@@ -4477,22 +4477,22 @@ class StandingsScreen(Screen):
 					res.append(MultiContentEntryText(pos=(200, 0), size=(600, ITEM_HEIGHT), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team or "")))
 					# matches played - aligned with "Played" header
-					res.append(MultiContentEntryText(pos=(670, 0), size=(300, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(670, 10), size=(300, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(played or "")))
 					# wins - aligned with "Wins" header
-					res.append(MultiContentEntryText(pos=(970, 0), size=(260, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(970, 10), size=(260, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(wins or "")))
 					# losses - aligned with "Losses" header
-					res.append(MultiContentEntryText(pos=(1270, 0), size=(260, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1270, 10), size=(260, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(losses or "")))
 					# Streak - aligned with "Streak" header
-					res.append(MultiContentEntryText(pos=(1570, 0), size=(260, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1570, 10), size=(260, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(streak or "")))
 					# Difference (DIFF) - CORRETO: +24, -6
-					res.append(MultiContentEntryText(pos=(1870, 0), size=(260, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1870, 10), size=(260, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(diff or "")))
 					# Win Percentage (PCT)
-					res.append(MultiContentEntryText(pos=(2170, 0), size=(260, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(2170, 10), size=(260, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(pct or "")))
 			else:
 				if isFHD():
@@ -4539,31 +4539,31 @@ class StandingsScreen(Screen):
 							res.append(MultiContentEntryPixmapAlphaBlend(pos=(LOGO_X_POS, LOGO_Y_POS), size=(LOGO_SIZE_H, LOGO_SIZE_H),
 				                                                       png=loadPNG(flagteam_png)))
 					# team name - increased width for better display
-					res.append(MultiContentEntryText(pos=(200, 0), size=(550, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(200, 10), size=(550, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_LEFT, text=str(team or "")))
 					# matches played - aligned with "Played" header
-					res.append(MultiContentEntryText(pos=(630, 0), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(630, 10), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(played or "")))
 					# points - aligned with "Points" header
-					res.append(MultiContentEntryText(pos=(880, 0), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(880, 10), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(points or "")))
 					# wins - aligned with "Wins" header
-					res.append(MultiContentEntryText(pos=(1120, 0), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1120, 10), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(wins or "")))
 					# draws - aligned with "Draws" header
-					res.append(MultiContentEntryText(pos=(1375, 0), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1375, 10), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(draws or "")))
 					# losses - aligned with "Losses" header
-					res.append(MultiContentEntryText(pos=(1610, 0), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1610, 10), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(losses or "")))
 					# goals scored - aligned with "Goals Scored" header
-					res.append(MultiContentEntryText(pos=(1865, 0), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(1865, 10), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(goals_scored or "")))
 					# goals conceded - aligned with "Conceded" header
-					res.append(MultiContentEntryText(pos=(2075, 0), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(2075, 10), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(goals_conceded or "")))
 					# goal diff - aligned with "Difference" header
-					res.append(MultiContentEntryText(pos=(2265, 0), size=(140, LOGO_SIZE_H), font=0,
+					res.append(MultiContentEntryText(pos=(2265, 10), size=(140, LOGO_SIZE_H), font=0,
 											flags=RT_VALIGN_CENTER | RT_HALIGN_CENTER, text=str(goal_diff or "")))
 			gList.append(res)
 
