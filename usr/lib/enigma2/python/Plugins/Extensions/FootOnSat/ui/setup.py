@@ -1449,8 +1449,9 @@ class MenuFootOnSat(ConfigListScreen, Screen):
 		try:
 			if answer:
 				cmdlist = []
-				extract_path = "/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat"
-				cmd = "wget -q -O - https://github.com/fairbird/FootOnsat/raw/refs/heads/main/Download/languages/languages_update.tar.gz | tar -xz -C %s" % extract_path
+				extract_path = "/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/languages"
+				api_url = "https://api.github.com/repos/fairbird/FootOnsat/contents/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/languages"
+				cmd = "mkdir -p '%s' && cd '%s' && urls=$(wget -q -O - '%s' | grep -o 'https://raw.githubusercontent.com/[^\" ]*\\.py') && [ -n \"$urls\" ] || { echo 'Failed to retrieve language files list'; exit 1; }; for url in $urls; do file=${url##*/}; echo \"Downloading $file...\"; wget -O \"$file\" \"$url\" || { echo \"Download failed: $file\"; exit 1; }; done && echo 'All language files updated successfully.'" % (extract_path, extract_path, api_url)
 				cmdlist.append(cmd)
 				self.session.open(Console, title="%s" % title105, cmdlist=cmdlist, finishedCallback=self.myCallbackUpdate, closeOnSuccess=False)
 		except:
