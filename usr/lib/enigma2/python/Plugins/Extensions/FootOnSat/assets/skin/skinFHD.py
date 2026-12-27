@@ -49,7 +49,7 @@ if Background != "disabled" and exists(Background):
 		_background_width,
 		_background_height,
 		Background
-	)
+	) + '<ePixmap position="0,0" size="1920,1080" zPosition="-10" pixmap="/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat/assets/icon/launcher_black_50.png" alphatest="blend" scale="1" />'
 else:
 	Background = ""
 
