@@ -5631,7 +5631,7 @@ class FootOnsatNotifScreen(Screen):
 						event_key = "%s_FT_%s" % (match_name, status_desc)
 					elif ptext == 'ET' and 'extra_time' in selected_events:
 						is_notif = True
-						msg = title216
+						msg = "%s (%s)" % (title126, score_str)
 						event_key = "%s_ET" % match_name
 					elif ptext == 'PEN' and 'penalties' in selected_events:
 						is_notif = True
