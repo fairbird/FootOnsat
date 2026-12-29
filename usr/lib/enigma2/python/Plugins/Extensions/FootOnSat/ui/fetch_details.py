@@ -942,7 +942,7 @@ class LivescoreMatchDetails(MatchDetailsFetcherBase):
 			if key in seen:
 				return
 
-			if itype in (36, 47):
+			if itype == 36:
 				itype_name = 'goal'
 				incident_class = 'regular'
 			elif itype == 37:
@@ -1262,7 +1262,8 @@ class FlashscoreMatchDetails(MatchDetailsFetcherBase):
 				if 'substitution' in ik_low and 'out' in ik_low:
 					sub_out = e
 					continue
-				if 'disallowed' in ik_low or 'disallowed' in ict_low or 'var' in ik_low:
+				var_text = (ik_low + ' ' + ict_low + ' ' + str(e.get('IL', '')).lower())
+				if 'disallowed' in var_text:
 					disallowed_entry = e
 					continue
 				if is_shootout and ('penalty' in ik_low or 'goal' in ik_low or 'missed' in ik_low or 'saved' in ik_low) and 'awarded' not in ik_low:
@@ -1347,32 +1348,35 @@ class FlashscoreMatchDetails(MatchDetailsFetcherBase):
 					"awayScore": new_away,
 				})
 
-			# Check if there is a yellow card in this batch to handle second yellow properly
-			has_yellow_in_batch = any('yellow card' in (e.get('IK','').lower()) for e in card_entries)
-
 			for c in card_entries:
 				ik_low = (c.get('IK', '') or '').lower()
 				ict_low = (c.get('ICT', '') or '').lower()
-				
-				# Skip explicit Red Card if it's a second yellow situation (UI handles the upgrade)
-				if 'red card' in ik_low and has_yellow_in_batch:
-					continue
-					
-				if 'red card' in ik_low or 'red card' in ict_low:
+
+				if ('red card' in ik_low or 'red card' in ict_low or
+						'second yellow' in ik_low or 'second yellow' in ict_low or
+						'yellowred' in ik_low or 'yellowred' in ict_low):
 					card_class = 'red'
 				else:
 					card_class = 'yellow'
-					
+
 				side = ctx_is_home if ctx_is_home is not None else True
 				player_name = c.get('IF', '')
-				
+
 				card_key = (player_name, minute, side)
 				if card_key in processed_cards:
+					if card_class == 'red':
+						for old_inc in reversed(incidents):
+							if (old_inc.get('incidentType') == 'card' and
+									old_inc.get('time') == minute and
+									old_inc.get('isHome') == side and
+									old_inc.get('player', {}).get('name', '') == player_name):
+								old_inc['incidentClass'] = 'red'
+								break
 					continue
-					
+
 				processed_cards.add(card_key)
 
-				incident_data = {
+				incidents.append({
 					"incidentType": "card",
 					"incidentClass": card_class,
 					"isHome": side,
@@ -1380,8 +1384,7 @@ class FlashscoreMatchDetails(MatchDetailsFetcherBase):
 					"time_display": minute_raw,
 					"player": {"name": player_name},
 					"reason": c.get('IL', ''),
-				}
-				incidents.append(incident_data)
+				})
 
 		if final_home == 0 and final_away == 0:
 			final_home = prev_home

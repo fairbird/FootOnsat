@@ -447,7 +447,7 @@ class LiveFetchBase(object):
 							continue
 						m_name = compat_str(m[0]).replace(u'\xa0', u' ').strip()
 						m_name = ' '.join(m_name.split())
-						cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = ? WHERE MATCH = ? AND (EVENT_ID IS NULL OR EVENT_ID = '')", (eid, m_name))
+						cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = ?, EVENT_SOURCE = ? WHERE MATCH = ? AND (EVENT_ID IS NULL OR EVENT_ID = '')", (eid, config.plugins.FootOnSat.source.value, m_name))
 					conn.commit()
 			except Exception as e:
 				if debug_Fetch_Live:

@@ -55,6 +55,7 @@ from .YouTubeVideoUrl import YouTubeVideoUrl
 from .compat import *
 from .setup import *
 from .fetch_details import *
+from .notify_debug import start_match_log, write_match_log
 
 try:
 	import urllib3
@@ -976,10 +977,10 @@ class FootOnSat(Screen):
 					else:
 						self["key_green"].setText(_("%s") % title331)
 					return
-				elif self.link in ["end", "yesterday"]:
-					self["menu"].setText("")
-					self["menu2"].setText("")
-					return
+#				elif self.link in ["end", "yesterday"]:
+#					self["menu"].setText("")
+#					self["menu2"].setText("")
+#					return
 				if self.checkIfexist(match):
 					self["menu"].setText(_("%s") % title121)
 					if parseColor and self["menu"].instance:
@@ -1100,9 +1101,13 @@ class FootOnSat(Screen):
 		try:
 			with connect(join(PLUGINPATH, "db/footonsat.db")) as conn:
 				cur = conn.cursor()
-				cur.execute('CREATE TABLE IF NOT EXISTS LIVE_NOTIF (MATCH TEXT primary key , COMPET TEXT , DATE TEXT , TEAM1_FLAG TEXT , TEAM2_FLAG TEXT , FIRST_NOTIF TEXT , FIRST_NOTIF_STATUS TEXT , LIVE_NOTIF_STATUS TEXT,MESSAGE TEXT, EVENT_ID TEXT)')
+				cur.execute('CREATE TABLE IF NOT EXISTS LIVE_NOTIF (MATCH TEXT primary key , COMPET TEXT , DATE TEXT , TEAM1_FLAG TEXT , TEAM2_FLAG TEXT , FIRST_NOTIF TEXT , FIRST_NOTIF_STATUS TEXT , LIVE_NOTIF_STATUS TEXT,MESSAGE TEXT, EVENT_ID TEXT, EVENT_SOURCE TEXT)')
 				try:
 					cur.execute("ALTER TABLE LIVE_NOTIF ADD COLUMN EVENT_ID TEXT")
+				except:
+					pass
+				try:
+					cur.execute("ALTER TABLE LIVE_NOTIF ADD COLUMN EVENT_SOURCE TEXT")
 				except:
 					pass
 		except Exception as e:
@@ -1115,7 +1120,7 @@ class FootOnSat(Screen):
 			try:
 				with connect(join(PLUGINPATH, "db/footonsat.db")) as conn:
 					cur = conn.cursor()
-					cur.execute('CREATE TABLE IF NOT EXISTS LIVE_NOTIF (MATCH TEXT primary key , COMPET TEXT , DATE TEXT , TEAM1_FLAG TEXT , TEAM2_FLAG TEXT , FIRST_NOTIF TEXT , FIRST_NOTIF_STATUS TEXT , LIVE_NOTIF_STATUS TEXT,MESSAGE TEXT, EVENT_ID TEXT)')
+					cur.execute('CREATE TABLE IF NOT EXISTS LIVE_NOTIF (MATCH TEXT primary key , COMPET TEXT , DATE TEXT , TEAM1_FLAG TEXT , TEAM2_FLAG TEXT , FIRST_NOTIF TEXT , FIRST_NOTIF_STATUS TEXT , LIVE_NOTIF_STATUS TEXT,MESSAGE TEXT, EVENT_ID TEXT, EVENT_SOURCE TEXT)')
 			except:
 				if debug_Notif: logdata("Database", "Fatal Error: %s" % str(e))
 				pass
@@ -1259,9 +1264,9 @@ class FootOnSat(Screen):
 					first_notif, message = self.setFirstNotifTime(match_date)
 					event_id = self.matches[index][8] if len(self.matches[index]) > 8 else ""
 					try:
-						cur.execute("INSERT OR REPLACE INTO LIVE_NOTIF(MATCH,COMPET,DATE,TEAM1_FLAG,TEAM2_FLAG,FIRST_NOTIF,FIRST_NOTIF_STATUS,LIVE_NOTIF_STATUS,MESSAGE,EVENT_ID) values (?,?,?,?,?,?,?,?,?,?)", (
-							match, compet, match_date, flag1, flag2, first_notif, "Waiting", "Waiting", message, event_id))
+						cur.execute("INSERT OR REPLACE INTO LIVE_NOTIF(MATCH,COMPET,DATE,TEAM1_FLAG,TEAM2_FLAG,FIRST_NOTIF,FIRST_NOTIF_STATUS,LIVE_NOTIF_STATUS,MESSAGE,EVENT_ID,EVENT_SOURCE) values (?,?,?,?,?,?,?,?,?,?,?)", (match, compet, match_date, flag1, flag2, first_notif, "Waiting", "Waiting", message, event_id, config.plugins.FootOnSat.source.value))
 						conn.commit()
+						start_match_log(match, compet, match_date, config.plugins.FootOnSat.source.value, event_id)
 						try:
 							if FootOnSatNotifDialog.dialog is not None:
 								FootOnSatNotifDialog.dialog.LiveEventsTimer.start(10000)
@@ -1317,9 +1322,9 @@ class FootOnSat(Screen):
 			try:
 				with connect(join(PLUGINPATH, "db/footonsat.db")) as conn:
 					cur = conn.cursor()
-					cur.execute("INSERT OR REPLACE INTO LIVE_NOTIF(MATCH,COMPET,DATE,TEAM1_FLAG,TEAM2_FLAG,FIRST_NOTIF,FIRST_NOTIF_STATUS,LIVE_NOTIF_STATUS,MESSAGE,EVENT_ID) values (?,?,?,?,?,?,?,?,?,?)", (
-						match, compet, match_date, flag1, flag2, first_notif, "Waiting", "Waiting", message, event_id))
+					cur.execute("INSERT OR REPLACE INTO LIVE_NOTIF(MATCH,COMPET,DATE,TEAM1_FLAG,TEAM2_FLAG,FIRST_NOTIF,FIRST_NOTIF_STATUS,LIVE_NOTIF_STATUS,MESSAGE,EVENT_ID,EVENT_SOURCE) values (?,?,?,?,?,?,?,?,?,?,?)", (match, compet, match_date, flag1, flag2, first_notif, "Waiting", "Waiting", message, event_id, config.plugins.FootOnSat.source.value))
 					conn.commit()
+				start_match_log(match, compet, match_date, config.plugins.FootOnSat.source.value, event_id)
 				try:
 					if FootOnSatNotifDialog.dialog is not None:
 						FootOnSatNotifDialog.dialog.LiveEventsTimer.start(10000)
@@ -1647,7 +1652,7 @@ class FootOnSat(Screen):
 								with connect(join(PLUGINPATH, "db/footonsat.db")) as conn:
 									cur = conn.cursor()
 									# Update only if it's currently empty to avoid overwriting
-									cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = ? WHERE MATCH = ? AND (EVENT_ID IS NULL OR EVENT_ID = '')", (current_event_id, clean_m_name))
+									cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = ?, EVENT_SOURCE = ? WHERE MATCH = ? AND (EVENT_ID IS NULL OR EVENT_ID = '')", (current_event_id, config.plugins.FootOnSat.source.value, clean_m_name))
 									conn.commit()
 									if debug_Notif: logdata("getData", "Updated missing EVENT_ID for match: %s -> %s" % (clean_m_name, current_event_id))
 							except Exception as e:
@@ -2008,15 +2013,32 @@ class FootOnSat(Screen):
 
 			with connect(join(PLUGINPATH, "db/footonsat.db")) as conn:
 				cur = conn.cursor()
-				cur.execute("SELECT MATCH FROM LIVE_NOTIF WHERE EVENT_ID IS NULL OR EVENT_ID = ''")
+				cur.execute("SELECT MATCH, COMPET, DATE FROM LIVE_NOTIF WHERE EVENT_ID IS NULL OR EVENT_ID = ''")
 				rows = cur.fetchall()
-			
+
 			if not rows:
 				if debug_Notif: logdata("NotifScreen", "DEBUG_EXIT: No missing IDs. Aborting.")
 				_global_exit_fetch_running = False
 				return
 
-			match_names = [r[0] for r in rows]
+			now = datetime.now()
+			active_rows = []
+
+			for row in rows:
+				try:
+					match_time = datetime.strptime(row[2], "%H:%M - %Y-%m-%d")
+					if match_time <= now <= match_time + timedelta(hours=4):
+						active_rows.append(row)
+				except Exception:
+					continue
+
+			if not active_rows:
+				if debug_Notif: logdata("NotifScreen", "DEBUG_EXIT: No active matches with missing IDs. Aborting.")
+				_global_exit_fetch_running = False
+				return
+
+			match_names = [r[0] for r in active_rows]
+			match_info = dict((r[0], (r[1], r[2])) for r in active_rows)
 
 			def _norm(s):
 				try:
@@ -2086,8 +2108,7 @@ class FootOnSat(Screen):
 												db_t2 = _clean_name_inner(db_parts[1])
 												fs_t1 = _clean_name_inner(t1)
 												fs_t2 = _clean_name_inner(t2)
-												
-												from difflib import SequenceMatcher
+
 												sim1 = SequenceMatcher(None, db_t1, fs_t1).ratio()
 												sim2 = SequenceMatcher(None, db_t2, fs_t2).ratio()
 												
@@ -2100,7 +2121,7 @@ class FootOnSat(Screen):
 													if debug_Notif: 
 														try: logdata("NotifScreen", "DEBUG_EXIT: [FS] MATCH FOUND! -> %s" % str(eid))
 														except: pass
-													cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = ? WHERE MATCH = ?", (eid, db_name))
+													cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = ?, EVENT_SOURCE = ? WHERE MATCH = ?", (eid, source, db_name))
 													break
 								conn.commit()
 				except Exception as e:
@@ -2168,7 +2189,7 @@ class FootOnSat(Screen):
 							eid = str(ev.get('id', ''))
 							h_name = ev.get('homeTeam', {}).get('name', '').lower()
 							a_name = ev.get('awayTeam', {}).get('name', '').lower()
-							from difflib import SequenceMatcher
+
 							norm_h = _norm(h_name)
 							norm_a = _norm(a_name)
 							for db_name in match_names:
@@ -2183,7 +2204,7 @@ class FootOnSat(Screen):
 									sim2_s = SequenceMatcher(None, n_db2, norm_h).ratio()
 									
 									if (sim1 > 0.6 and sim2 > 0.6) or (sim1_s > 0.6 and sim2_s > 0.6):
-										cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = ? WHERE MATCH = ?", (eid, db_name))
+										cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = ?, EVENT_SOURCE = ? WHERE MATCH = ?", (eid, source, db_name))
 										if debug_Notif: logdata("NotifScreen", "DEBUG_EXIT: SOFASCORE Updated %s with %s" % (db_name, eid))
 										break
 						conn.commit()
@@ -2216,7 +2237,6 @@ class FootOnSat(Screen):
 									if 'kort' in h_name or 'kort' in a_name:
 										if debug_Notif: logdata("NotifScreen", "DEBUG_EXIT: [FOTMOB] Checking API: H='%s' A='%s'" % (h_name, a_name))
 										
-									from difflib import SequenceMatcher
 									norm_h = _norm(h_name)
 									norm_a = _norm(a_name)
 									for db_name in match_names:
@@ -2232,7 +2252,7 @@ class FootOnSat(Screen):
 											
 											if (sim1 > 0.6 and sim2 > 0.6) or (sim1_s > 0.6 and sim2_s > 0.6):
 												if debug_Notif: logdata("NotifScreen", "DEBUG_EXIT: [FOTMOB] MATCH FOUND! %s -> %s" % (db_name, eid))
-												cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = ? WHERE MATCH = ?", (eid, db_name))
+												cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = ?, EVENT_SOURCE = ? WHERE MATCH = ?", (eid, source, db_name))
 												break
 							conn.commit()
 					else:
@@ -2260,8 +2280,7 @@ class FootOnSat(Screen):
 								
 								if 'kort' in name or 'mech' in name:
 									if debug_Notif: logdata("NotifScreen", "DEBUG_EXIT: [ESPN] Checking API: %s" % name)
-									
-								from difflib import SequenceMatcher
+
 								norm_name = _norm(name)
 								espn_parts = re.split(r'\s+(?:vs\.?|v\.?|at)\s+', name, flags=re.IGNORECASE)
 								
@@ -2287,7 +2306,7 @@ class FootOnSat(Screen):
 										
 									if is_match:
 										if debug_Notif: logdata("NotifScreen", "DEBUG_EXIT: [ESPN] MATCH FOUND! %s -> %s" % (db_name, eid))
-										cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = ? WHERE MATCH = ?", (eid, db_name))
+										cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = ?, EVENT_SOURCE = ? WHERE MATCH = ?", (eid, source, db_name))
 										break
 							conn.commit()
 				except Exception as e:
@@ -2300,40 +2319,146 @@ class FootOnSat(Screen):
 					cmd = ['curl', '-s', '-H', 'User-Agent: Mozilla/5.0', url]
 					raw_data = subprocess.check_output(cmd).decode('utf-8')
 					res_json = json.loads(raw_data)
+
+					def _parse_event_datetime(ev):
+						stamp = str(ev.get('Est') or ev.get('Esd') or '').strip()
+						if not stamp:
+							return None
+
+						if stamp.isdigit():
+							if len(stamp) == 10:
+								return datetime.fromtimestamp(int(stamp))
+							elif len(stamp) == 13:
+								return datetime.fromtimestamp(float(stamp) / 1000.0)
+							elif len(stamp) == 14:
+								parsed = datetime.strptime(stamp, "%Y%m%d%H%M%S")
+								return datetime.fromtimestamp(time.mktime(parsed.timetuple()))
+
+						m = re.match(r'^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})', stamp)
+						if m:
+							return datetime.strptime("%s %s" % (m.group(1), m.group(2)), "%Y-%m-%d %H:%M:%S")
+
+						return None
+
+					def _team_similarity(left, right):
+						left_norm = _norm(left)
+						right_norm = _norm(right)
+
+						if not left_norm or not right_norm:
+							return 0.0
+
+						if len(left_norm) >= 4 and (left_norm in right_norm or right_norm in left_norm):
+							return 1.0
+
+						return difflib.SequenceMatcher(None, left_norm, right_norm).ratio()
+
+					match_lookup = {}
+
+					for db_name in match_names:
+						db_comp, db_date = match_info.get(db_name, ("", ""))
+
+						try:
+							db_dt = datetime.strptime(db_date, "%H:%M - %Y-%m-%d")
+						except Exception:
+							continue
+
+						db_parts = re.split(r'\s+(?:vs\.?|v\.?|-)\s+', db_name, flags=re.IGNORECASE)
+						if len(db_parts) != 2:
+							continue
+
+						match_lookup[db_name] = (
+							db_comp,
+							db_dt,
+							_norm(db_parts[0]),
+							_norm(db_parts[1])
+						)
+
+					livescore_candidates = {}
+
+					for stage in res_json.get('Stages', []):
+						for ev in stage.get('Events', []) or []:
+							eid = str(ev.get('Eid', '')).strip()
+							if not eid or eid == '0':
+								continue
+
+							event_dt = _parse_event_datetime(ev)
+							if event_dt is None:
+								continue
+
+							h_name = ev.get('T1', [{}])[0].get('Nm', '')
+							a_name = ev.get('T2', [{}])[0].get('Nm', '')
+
+							stage_data = ev.get('Stg') or stage.get('Stg') or stage
+							if not isinstance(stage_data, dict):
+								stage_data = {}
+
+							api_comp = (
+								stage_data.get('Snm') or
+								stage_data.get('CompN') or
+								''
+							)
+							api_comp_norm = _norm(api_comp)
+
+							for db_name, details in match_lookup.items():
+								db_comp, db_dt, db_home, db_away = details
+
+								time_difference = abs((event_dt - db_dt).total_seconds())
+								if time_difference > 10800:
+									continue
+
+								db_comp_norm = _norm(db_comp)
+
+								if api_comp_norm and db_comp_norm:
+									comp_similarity = difflib.SequenceMatcher(
+										None, db_comp_norm, api_comp_norm
+									).ratio()
+
+									if (
+										api_comp_norm not in db_comp_norm and
+										db_comp_norm not in api_comp_norm and
+										comp_similarity < 0.75
+									):
+										continue
+
+								sim1 = _team_similarity(db_home, h_name)
+								sim2 = _team_similarity(db_away, a_name)
+
+								sim1_swap = _team_similarity(db_home, a_name)
+								sim2_swap = _team_similarity(db_away, h_name)
+
+								match_straight = sim1 >= 0.78 and sim2 >= 0.78
+								match_swap = sim1_swap >= 0.78 and sim2_swap >= 0.78
+
+								if not (match_straight or match_swap):
+									continue
+
+								livescore_candidates.setdefault(db_name, {})[eid] = True
+
 					with connect(join(PLUGINPATH, "db/footonsat.db")) as conn:
 						cur = conn.cursor()
-						for stage in res_json.get('Stages', []):
-							for ev in stage.get('Events', []):
-								eid = str(ev.get('Eid', ''))
-								h_name = ev.get('T1', [{}])[0].get('Nm', '').lower()
-								a_name = ev.get('T2', [{}])[0].get('Nm', '').lower()
-								from difflib import SequenceMatcher
-								n_h = _norm(h_name)
-								n_a = _norm(a_name)
-								for db_name in match_names:
-									db_parts = re.split(r'\s+(?:vs\.?|v\.?|VS\.?|-)\s+', db_name.lower(), flags=re.IGNORECASE)
-									if len(db_parts) == 2:
-										n_db1 = _norm(db_parts[0])
-										n_db2 = _norm(db_parts[1])
-										
-										sim1 = SequenceMatcher(None, n_db1, n_h).ratio()
-										sim2 = SequenceMatcher(None, n_db2, n_a).ratio()
-										in1 = (n_db1 in n_h or n_h in n_db1)
-										in2 = (n_db2 in n_a or n_a in n_db2)
-										
-										sim1_s = SequenceMatcher(None, n_db1, n_a).ratio()
-										sim2_s = SequenceMatcher(None, n_db2, n_h).ratio()
-										in1_s = (n_db1 in n_a or n_a in n_db1)
-										in2_s = (n_db2 in n_h or n_h in n_db2)
-										
-										match_straight = (sim1 > 0.3 and sim2 > 0.3) or (in1 and sim2 > 0.15) or (in2 and sim1 > 0.15)
-										match_swap = (sim1_s > 0.3 and sim2_s > 0.3) or (in1_s and sim2_s > 0.15) or (in2_s and sim1_s > 0.15)
-										
-										if match_straight or match_swap:
-											cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = ? WHERE MATCH = ?", (eid, db_name))
-											if debug_Notif: logdata("NotifScreen", "DEBUG_EXIT: LIVESCORE Updated %s with %s" % (db_name, eid))
-											break
+
+						for db_name in match_names:
+							found_ids = livescore_candidates.get(db_name, {})
+
+							if len(found_ids) == 1:
+								eid = list(found_ids.keys())[0]
+
+								cur.execute(
+									"UPDATE LIVE_NOTIF SET EVENT_ID = ?, EVENT_SOURCE = ? WHERE MATCH = ? AND (EVENT_ID IS NULL OR EVENT_ID = '')",
+									(eid, source, db_name)
+								)
+
+								if debug_Notif:
+									logdata("NotifScreen", "DEBUG_EXIT: LIVESCORE Verified %s with %s" % (db_name, eid))
+
+							elif len(found_ids) > 1:
+								if debug_Notif:
+									logdata("NotifScreen", "DEBUG_EXIT: LIVESCORE ambiguous IDs for %s: %s" % (
+										db_name, ",".join(sorted(found_ids.keys()))
+									))
+
 						conn.commit()
+
 				except Exception as e:
 					if debug_Notif: logdata("NotifScreen", "DEBUG_EXIT: LiveScore error: %s" % str(e))
 
@@ -4611,7 +4736,11 @@ class FootOnsatNotifScreen(Screen):
 		try:
 			with connect(join(PLUGINPATH, "db/footonsat.db")) as conn:
 				cur = conn.cursor()
-				cur.execute('CREATE TABLE IF NOT EXISTS LIVE_NOTIF (MATCH TEXT primary key , COMPET TEXT , DATE TEXT , TEAM1_FLAG TEXT , TEAM2_FLAG TEXT , FIRST_NOTIF TEXT , FIRST_NOTIF_STATUS TEXT , LIVE_NOTIF_STATUS TEXT,MESSAGE TEXT, EVENT_ID TEXT)')
+				cur.execute('CREATE TABLE IF NOT EXISTS LIVE_NOTIF (MATCH TEXT primary key , COMPET TEXT , DATE TEXT , TEAM1_FLAG TEXT , TEAM2_FLAG TEXT , FIRST_NOTIF TEXT , FIRST_NOTIF_STATUS TEXT , LIVE_NOTIF_STATUS TEXT,MESSAGE TEXT, EVENT_ID TEXT, EVENT_SOURCE TEXT)')
+				try:
+					cur.execute("ALTER TABLE LIVE_NOTIF ADD COLUMN EVENT_SOURCE TEXT")
+				except:
+					pass
 				cur.execute('CREATE TABLE IF NOT EXISTS zap_channels (match TEXT primary key, ref TEXT)')
 				conn.commit()
 		except Exception as e:
@@ -4649,12 +4778,32 @@ class FootOnsatNotifScreen(Screen):
 		self.initialized_matches = set()
 		self.active_live_matches = set()
 		self.is_fetching_events = False
+		self.live_debug_state = {}
+		self.match_debug_seen = set()
 		self.LiveEventsTimer = eTimer()
 		try:
 			self.LiveEventsTimer.timeout.get().append(self._check_live_events_timer)
 		except:
 			self.LiveEventsTimer_conn = self.LiveEventsTimer.timeout.connect(self._check_live_events_timer)
 		self.LiveEventsTimer.start(10000) # Check every 10 seconds
+
+	def _log_live_debug_once(self, key, state, message):
+		if not debug_Notif:
+			return
+		if self.live_debug_state.get(key) != state:
+			logdata("NotifScreen", message)
+			self.live_debug_state[key] = state
+
+	def _log_match_debug_once(self, match, category, message, key):
+		if not config.plugins.FootOnSat.debug_Notif.value:
+			return
+
+		seen_key = (match, repr(key))
+		if seen_key in self.match_debug_seen:
+			return
+
+		self.match_debug_seen.add(seen_key)
+		write_match_log(match, category, message)
 
 	def _update_display_only(self, match, compet, team1, team2, message=None, allow_zap=True, event_type=None):
 		if not self.instance:
@@ -4754,6 +4903,12 @@ class FootOnsatNotifScreen(Screen):
 		self._play_tone(event_type) 
 
 		FootOnSatNotifDialog.dialog.show()
+
+		write_match_log(
+			match,
+			"NOTIFICATION_DISPLAYED",
+			"Message=%s | EventType=%s" % (message, event_type)
+		)
 		
 		# Perform the Zap and Delay HERE for option "1"
 		if zap_ref:
@@ -5102,55 +5257,106 @@ class FootOnsatNotifScreen(Screen):
 
 			# 2. Check for duplicates in the queue
 			if match_data in self.matches_queue:
-				if debug_Notif: logdata("NotifScreen", "Skipping duplicate notification: %s" % message)
+				self._log_match_debug_once(
+					match,
+					"NOTIFICATION_NOT_QUEUED",
+					"Reason=Duplicate notification already in queue | Message=%s | EventType=%s" % (
+						message, event_type
+					),
+					("queue_duplicate", event_type, message)
+				)
+				if debug_Notif:
+					logdata("NotifScreen", "Skipping duplicate notification: %s" % message)
 				return
 
 			# 3. Add to queue
 			self.matches_queue.append(match_data)
 
+			write_match_log(
+				match,
+				"NOTIFICATION_QUEUED",
+				"Message=%s | EventType=%s | AllowZap=%s" % (
+					message, event_type, allow_zap
+				)
+			)
+
 			# 4. Start the sequential display process if it's not already running
 			self._start_sequential_display()
+		else:
+			write_match_log(
+				match,
+				"NOTIFICATION_NOT_QUEUED",
+				"Reason=Notification dialog is not available | Message=%s | EventType=%s" % (
+					message, event_type
+				)
+			)
 
 	def _check_live_events_timer(self):
 		if not self.instance or not config.plugins.FootOnSat.live_events.value:
 			return
+
 		if self.is_fetching_events:
-			if debug_Notif: logdata("NotifScreen", "LiveEventsTimer: previous fetch still running, skip")
+			self._log_live_debug_once("fetch_busy", True, "LiveEventsTimer: previous fetch still running, skip")
 			return
+
+		self.live_debug_state.pop("fetch_busy", None)
+
 		try:
 			with connect(join(PLUGINPATH, "db/footonsat.db")) as conn:
 				cur = conn.cursor()
 				cur.execute("SELECT DATE FROM LIVE_NOTIF")
 				cur.execute("SELECT MATCH, DATE FROM LIVE_NOTIF")
 				rows = cur.fetchall()
-			
+
 			if not rows:
 				self.active_live_matches = set()
-				if debug_Notif: logdata("NotifScreen", "LiveEventsTimer: DB empty, stopping timer")
+				self.LiveEventsTimer.stop()
+				self._log_live_debug_once("timer_state", "empty", "LiveEventsTimer: DB empty, stopping timer")
 				return
-				
+
 			now = datetime.now()
 			current_matches = set(row[0].strip() for row in rows if row[0])
 			new_matches = current_matches - self.active_live_matches
+
 			for match_name in new_matches:
 				self.initialized_matches.discard(match_name)
 				self.notified_events = set(key for key in self.notified_events if not key.startswith(match_name + "_"))
+				self.live_debug_state.pop(("fetch_match", match_name), None)
+				self.live_debug_state.pop(("missing_event_id", match_name), None)
+
 			self.active_live_matches = current_matches
-			has_active_match = False
+
+			active_matches = []
 			for row in rows:
-				match_time = datetime.strptime(row[1], "%H:%M - %Y-%m-%d")
-				if match_time <= now <= match_time + timedelta(hours=4):
-					has_active_match = True
-					break
-			
-			if not has_active_match:
-				if debug_Notif: logdata("NotifScreen", "LiveEventsTimer: no active matches in window, skipping")
+				try:
+					match_time = datetime.strptime(row[1], "%H:%M - %Y-%m-%d")
+					if match_time <= now <= match_time + timedelta(hours=4):
+						active_matches.append(row[0].strip())
+				except Exception:
+					continue
+
+			if not active_matches:
+				waiting_state = tuple(sorted((row[0].strip(), row[1]) for row in rows if row[0]))
+				self._log_live_debug_once(
+					"timer_state",
+					("waiting", waiting_state),
+					"LiveEventsTimer: no active matches in window, skipping"
+				)
 				return
-				
-		except Exception:
-			pass
-			
-		if debug_Notif: logdata("NotifScreen", "LiveEventsTimer: tick, active matches found")
+
+			active_state = tuple(sorted(active_matches))
+			self._log_live_debug_once(
+				"timer_state",
+				("active", active_state),
+				"LiveEventsTimer: tick, active matches found"
+			)
+
+		except Exception as e:
+			if debug_Notif:
+				self._log_live_debug_once("timer_error", str(e), "LiveEventsTimer error: %s" % str(e))
+			return
+
+		self.live_debug_state.pop("timer_error", None)
 
 		self.is_fetching_events = True
 
@@ -5163,7 +5369,7 @@ class FootOnsatNotifScreen(Screen):
 		try:
 			with connect(join(PLUGINPATH, "db/footonsat.db")) as conn:
 				cur = conn.cursor()
-				cur.execute("SELECT MATCH, COMPET, TEAM1_FLAG, TEAM2_FLAG, DATE, EVENT_ID FROM LIVE_NOTIF")
+				cur.execute("SELECT MATCH, COMPET, TEAM1_FLAG, TEAM2_FLAG, DATE, EVENT_ID, EVENT_SOURCE FROM LIVE_NOTIF")
 				rows = cur.fetchall()
 			if not rows:
 				return []
@@ -5188,7 +5394,15 @@ class FootOnsatNotifScreen(Screen):
 			source = config.plugins.FootOnSat.source.value
 			fetched_data = []
 
-			if debug_Notif: logdata("NotifScreen", "LiveEvents: matches in window=%d" % len(live_db_matches))
+			window_state = tuple(sorted(
+				(db_match[0].strip(), str(db_match[5] or ""), str(db_match[6] or ""))
+				for db_match in live_db_matches
+			))
+			self._log_live_debug_once(
+				"fetch_window",
+				window_state,
+				"LiveEvents: matches in window=%d" % len(live_db_matches)
+			)
 
 			for db_match in live_db_matches:
 				match_name = db_match[0].strip()
@@ -5196,18 +5410,57 @@ class FootOnsatNotifScreen(Screen):
 				team1 = db_match[2]
 				team2 = db_match[3]
 				event_id = db_match[5]
+				event_source = db_match[6]
+
+				if event_id and event_source != source:
+					try:
+						with connect(join(PLUGINPATH, "db/footonsat.db")) as conn:
+							cur = conn.cursor()
+							cur.execute("UPDATE LIVE_NOTIF SET EVENT_ID = NULL, EVENT_SOURCE = NULL WHERE MATCH = ?", (match_name,))
+							conn.commit()
+						event_id = ""
+						if debug_Notif:
+							self._log_live_debug_once(
+								("source_changed", match_name),
+								(event_source, source),
+								"Event source changed for %s: %s -> %s" % (match_name, event_source, source)
+							)
+					except Exception as e:
+						if debug_Notif:
+							self._log_live_debug_once(
+								("source_reset_error", match_name),
+								str(e),
+								"Event source reset error: %s" % str(e)
+							)
+						continue
 
 				if not event_id:
-					if debug_Notif: logdata("NotifScreen", "LiveEvents: no event_id for %s, fetching from %s..." % (match_name, source))
+					self._log_live_debug_once(
+						("missing_event_id", match_name),
+						source,
+						"LiveEvents: no event_id for %s, fetching from %s..." % (match_name, source)
+					)
 					try:
 						class _Dummy: pass
 						dummy = _Dummy()
 						dummy._is_fetching_exit_ids = False
 						FootOnSat.__dict__['_silent_update_ids_on_exit'](dummy)
 					except Exception as e:
-						if debug_Notif: logdata("NotifScreen", "LiveEvents: fetch error: %s" % str(e))
+						if debug_Notif:
+							self._log_live_debug_once(
+								("event_id_fetch_error", match_name),
+								str(e),
+								"LiveEvents: fetch error: %s" % str(e)
+							)
 					continue
-				if debug_Notif: logdata("NotifScreen", "LiveEvents: fetching incidents for %s (event_id=%s)" % (match_name, event_id))
+
+				self.live_debug_state.pop(("missing_event_id", match_name), None)
+
+				self._log_live_debug_once(
+					("fetch_match", match_name),
+					(source, str(event_id)),
+					"LiveEvents: fetching incidents for %s (event_id=%s)" % (match_name, event_id)
+				)
 
 				dummy = _LiveEventsDummyScreen()
 				fetcher = get_match_details_fetcher(source, dummy, event_id)
@@ -5224,7 +5477,9 @@ class FootOnsatNotifScreen(Screen):
 						'team2': team2,
 						'incidents': dummy.incidents,
 						'event': dummy.event,
-						'date': row[4]
+						'date': db_match[4],
+						'source': source,
+						'event_id': event_id
 					})
 			return fetched_data
 		except Exception as e:
@@ -5252,6 +5507,24 @@ class FootOnsatNotifScreen(Screen):
 			h_score = ev.get('homeScore', {}).get('display', '0')
 			a_score = ev.get('awayScore', {}).get('display', '0')
 			score_str = "%s-%s" % (h_score, a_score)
+			match_source = data.get('source', config.plugins.FootOnSat.source.value)
+			match_event_id = data.get('event_id', '')
+
+			self._log_match_debug_once(
+				match_name,
+				"MATCH_INFO",
+				"Competition=%s | Kickoff=%s | Source=%s | EventID=%s" % (
+					compet, data.get('date', ''), match_source, match_event_id
+				),
+				("match_info", match_source, match_event_id, data.get('date', ''))
+			)
+
+			self._log_match_debug_once(
+				match_name,
+				"MATCH_STATE",
+				"Status=%s | Score=%s" % (status_desc, score_str),
+				("match_state", match_source, match_event_id, status_desc, score_str)
+			)
 
 			is_new_match = match_name not in self.initialized_matches
 			if is_new_match:
@@ -5264,6 +5537,44 @@ class FootOnsatNotifScreen(Screen):
 				time = inc.get('time', 0)
 				player = inc.get('player', {}).get('name', '')
 				
+				inc_id = inc.get('inc_id', '')
+				event_signature = (
+					str(inc_id),
+					str(itype),
+					str(iclass),
+					str(time),
+					str(player),
+					str(inc.get('isHome')),
+					str(inc.get('homeScore')),
+					str(inc.get('awayScore')),
+					str(inc.get('text')),
+					str(inc.get('status')),
+					str(inc.get('rescinded'))
+				)
+
+				self._log_match_debug_once(
+					match_name,
+					"EVENT_RECEIVED",
+					"Source=%s | EventID=%s | Minute=%s | Type=%s | Class=%s | Player=%s | Raw=%r" % (
+						match_source, inc_id, time, itype, iclass, player, inc
+					),
+					("incident", event_signature)
+				)
+
+				livescore_goal_key = ""
+
+				if match_source == "livescore" and itype == "goal":
+					try:
+						score_home = int(inc.get('homeScore'))
+						score_away = int(inc.get('awayScore'))
+
+						if score_home >= 0 and score_away >= 0 and (score_home + score_away) > 0:
+							livescore_goal_key = "%s_goal_score_%d_%d" % (
+								match_name, score_home, score_away
+							)
+					except Exception:
+						pass
+
 				is_notif = False
 				msg = ""
 				event_key = ""
@@ -5277,17 +5588,17 @@ class FootOnsatNotifScreen(Screen):
 						if 'penalty' in selected_events or 'goal' in selected_events:
 							is_notif = True
 							msg = "Penalty Goal! %s (%s)" % (player, inc_score_str)
-							event_key = "%s_pen_%s" % (match_name, inc_id) if inc_id else "%s_pen_%s_%s" % (match_name, time, player)
+							event_key = livescore_goal_key or ("%s_pen_%s" % (match_name, inc_id) if inc_id else "%s_pen_%s_%s" % (match_name, time, player))
 					elif iclass == 'owngoal':
 						if 'goal' in selected_events:
 							is_notif = True
 							msg = "Own Goal! %s (%s)" % (player, inc_score_str)
-							event_key = "%s_og_%s" % (match_name, inc_id) if inc_id else "%s_og_%s_%s" % (match_name, time, player)
+							event_key = livescore_goal_key or ("%s_og_%s" % (match_name, inc_id) if inc_id else "%s_og_%s_%s" % (match_name, time, player))
 					else:
 						if 'goal' in selected_events:
 							is_notif = True
 							msg = "Goal! %s (%s)" % (player, inc_score_str)
-							event_key = "%s_goal_%s" % (match_name, inc_id) if inc_id else "%s_goal_%s_%s" % (match_name, time, player)
+							event_key = livescore_goal_key or ("%s_goal_%s" % (match_name, inc_id) if inc_id else "%s_goal_%s_%s" % (match_name, time, player))
 				elif itype == 'penaltyMissed' and 'penalty' in selected_events:
 					is_notif = True
 					msg = "Penalty Missed! %s" % player
@@ -5327,35 +5638,78 @@ class FootOnsatNotifScreen(Screen):
 						msg = title217
 						event_key = "%s_PEN" % match_name
 
-				if is_notif and event_key not in self.notified_events:
-					self.notified_events.add(event_key)
-					if is_new_match:
-						continue
-					if debug_Notif: logdata("NotifScreen", "New Live Event: %s - %s" % (match_name, msg))
-					
-					sound_event = itype
-					if itype == 'card':
-						sound_event = 'red_card'
-					elif itype in ('penaltyMissed', 'penalty'):
-						sound_event = 'penalty'
-					elif itype == 'goal' and iclass == 'penalty':
-						sound_event = 'penalty'
-					elif itype == 'period':
-						ptext = inc.get('text', '')
-						if ptext == 'HT':
-							sound_event = 'half_time'
-						elif ptext in ('2H', '2nd Half', '2nd half'):
-							sound_event = 'second_half'
-						elif ptext == 'FT':
-							sound_event = 'full_time'
-						elif ptext == 'ET':
-							sound_event = 'extra_time'
-						elif ptext == 'PEN':
-							sound_event = 'penalties'
-							
-					self.notify(match_name, compet, team1, team2, message=msg, allow_zap=False, event_type=sound_event)
+				if is_notif:
+					if event_key in self.notified_events:
+						self._log_match_debug_once(
+							match_name,
+							"NOTIFICATION_SKIPPED",
+							"Reason=Duplicate event | EventKey=%s | Message=%s" % (event_key, msg),
+							("duplicate_notification", event_key)
+						)
+					else:
+						self.notified_events.add(event_key)
+
+						if is_new_match:
+							self._log_match_debug_once(
+								match_name,
+								"NOTIFICATION_SKIPPED",
+								"Reason=First fetch baseline | Event=%r | Message=%s" % (inc, msg),
+								("first_fetch", event_key)
+							)
+							continue
+
+						if debug_Notif:
+							logdata("NotifScreen", "New Live Event: %s - %s" % (match_name, msg))
+
+						sound_event = itype
+						if itype == 'card':
+							sound_event = 'red_card'
+						elif itype in ('penaltyMissed', 'penalty'):
+							sound_event = 'penalty'
+						elif itype == 'goal' and iclass == 'penalty':
+							sound_event = 'penalty'
+						elif itype == 'period':
+							ptext = inc.get('text', '')
+							if ptext == 'HT':
+								sound_event = 'half_time'
+							elif ptext in ('2H', '2nd Half', '2nd half'):
+								sound_event = 'second_half'
+							elif ptext == 'FT':
+								sound_event = 'full_time'
+							elif ptext == 'ET':
+								sound_event = 'extra_time'
+							elif ptext == 'PEN':
+								sound_event = 'penalties'
+
+						self._log_match_debug_once(
+							match_name,
+							"NOTIFICATION_TRIGGERED",
+							"Message=%s | EventType=%s | EventKey=%s | Minute=%s | Player=%s" % (
+								msg, sound_event, event_key, time, player
+							),
+							("notification_triggered", event_key)
+						)
+
+						self.notify(match_name, compet, team1, team2, message=msg, allow_zap=False, event_type=sound_event)
+
+				else:
+					self._log_match_debug_once(
+						match_name,
+						"NOTIFICATION_SKIPPED",
+						"Reason=Event not selected or no notification rule | Type=%s | Class=%s | Minute=%s | Player=%s | Selected=%s" % (
+							itype, iclass, time, player, ",".join(selected_events)
+						),
+						("not_selected", event_signature, tuple(sorted(selected_events)))
+					)
 
 			if is_finished:
+				self._log_match_debug_once(
+					match_name,
+					"MATCH_FINISHED",
+					"FinalStatus=%s | FinalScore=%s" % (status_desc, score_str),
+					("match_finished", status_desc, score_str)
+				)
+
 				try:
 					clean_m_name = match_name.strip()
 					clean_key = re.sub(r'\s+', '', clean_m_name.replace(u'\xa0', ''))
