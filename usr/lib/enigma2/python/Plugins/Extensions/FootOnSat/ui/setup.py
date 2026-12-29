@@ -6,6 +6,7 @@ import sys
 import io
 import shutil
 import importlib
+import subprocess
 from os.path import join, exists, splitext, isfile
 from twisted.web.client import getPage
 from twisted.internet.ssl import ClientContextFactory
@@ -13,7 +14,7 @@ from twisted.internet._sslverify import ClientTLSOptions
 from twisted.python.failure import Failure
 from twisted.internet.threads import deferToThread
 
-from enigma import addFont, getDesktop, eActionMap, eRCInput, eListboxPythonMultiContent, gFont, ePoint, eSize, RT_HALIGN_LEFT, RT_VALIGN_CENTER, RT_HALIGN_CENTER
+from enigma import addFont, getDesktop, eActionMap, eRCInput, eListboxPythonMultiContent, eTimer, gFont, ePoint, eSize, RT_HALIGN_LEFT, RT_VALIGN_CENTER, RT_HALIGN_CENTER
 from Components.MenuList import MenuList
 from Components.MultiContent import MultiContentEntryText, MultiContentEntryPixmapAlphaBlend
 from keyids import KEYIDS
@@ -434,10 +435,12 @@ def isFHD():
 
 if isUHD():
 	from Plugins.Extensions.FootOnSat.assets.skin.skinUHD import SKIN_MenuFootOnSat, SKIN_SelectionScreen, \
-	SKIN_CombinedNotificationsScreen, SKIN_BackupSelectionScreen, SKIN_NotifSoundFileSelect, SKIN_NotifSoundScreen, SKIN_KeyCaptureScreen
+	SKIN_CombinedNotificationsScreen, SKIN_BackupSelectionScreen, SKIN_NotifSoundFileSelect, SKIN_NotifSoundScreen, \
+	SKIN_KeyCaptureScreen, SKIN_SoundPlayPopup
 else:
 	from Plugins.Extensions.FootOnSat.assets.skin.skinFHD import SKIN_MenuFootOnSat, SKIN_SelectionScreen, \
-	SKIN_CombinedNotificationsScreen, SKIN_BackupSelectionScreen, SKIN_NotifSoundFileSelect, SKIN_NotifSoundScreen, SKIN_KeyCaptureScreen
+	SKIN_CombinedNotificationsScreen, SKIN_BackupSelectionScreen, SKIN_NotifSoundFileSelect, SKIN_NotifSoundScreen, \
+	SKIN_KeyCaptureScreen, SKIN_SoundPlayPopup
 
 
 # The CRITICAL class for TLS SNI support
@@ -481,6 +484,7 @@ class NotifSoundFileSelect(Screen):
 			"cancel": self.exit,
 			"red": self.exit,
 			"green": self.saveSelection,
+			"blue": self.playSelection,
 			"ok": self.okClicked,
 			"left": self.left,
 			"right": self.right,
@@ -490,7 +494,12 @@ class NotifSoundFileSelect(Screen):
 
 		self["key_red"] = StaticText(title97)
 		self["key_green"] = StaticText(title98)
+		self["key_blue"] = StaticText("")
 		self["list_head"] = Label()
+		self.play_process = None
+		self.playDialog = None
+		self.playTimer = eTimer()
+		self.playTimer.callback.append(self.checkPlayback)
 
 		start_dir = "/"
 		if current_path and current_path != title379:
@@ -528,6 +537,113 @@ class NotifSoundFileSelect(Screen):
 		curdir = self["checkList"].getCurrentDirectory()
 		self["list_head"].setText(curdir)
 
+		if isinstance(curdir, tuple):
+			curdir = curdir[0]
+
+		has_sound = False
+		try:
+			for filename in os.listdir(curdir):
+				if filename.lower().endswith(('.wav', '.mp3')) and os.path.isfile(os.path.join(curdir, filename)):
+					has_sound = True
+					break
+		except (OSError, TypeError):
+			pass
+
+		self["key_blue"].setText(title396 if has_sound else "")
+
+	def playSelection(self):
+		if self.play_process is not None:
+			if self.play_process.poll() is None:
+				return
+			self.checkPlayback()
+
+		if not self["key_blue"].getText():
+			return
+
+		current = self["checkList"].getCurrent()
+		if not current:
+			return
+
+		filename = current[0]
+		if isinstance(filename, tuple):
+			filename = filename[0]
+
+		cur_dir = self["checkList"].getCurrentDirectory()
+		if isinstance(cur_dir, tuple):
+			cur_dir = cur_dir[0]
+
+		full_path = os.path.join(str(cur_dir), str(filename))
+
+		if not os.path.isfile(full_path):
+			return
+
+		ext = os.path.splitext(str(filename))[1].lower()
+		command = None
+
+		if ext == '.wav':
+			if os.path.exists("/usr/bin/aplay"):
+				command = ["/usr/bin/aplay", full_path]
+			elif os.path.exists("/usr/bin/gst-launch-1.0"):
+				command = [
+					"/usr/bin/gst-launch-1.0", "-q", "--no-fault",
+					"filesrc", "location=" + full_path,
+					"!", "wavparse",
+					"!", "audioconvert",
+					"!", "audioresample",
+					"!", "alsasink"
+				]
+
+		elif ext == '.mp3' and os.path.exists("/usr/bin/gst-launch-1.0"):
+			command = [
+				"/usr/bin/gst-launch-1.0", "-q", "--no-fault",
+				"filesrc", "location=" + full_path,
+				"!", "decodebin",
+				"!", "audioconvert",
+				"!", "audioresample",
+				"!", "alsasink"
+			]
+
+		if not command:
+			return
+
+		try:
+			devnull = open(os.devnull, "w")
+			try:
+				self.play_process = subprocess.Popen(
+					command,
+					stdout=devnull,
+					stderr=subprocess.STDOUT
+				)
+			finally:
+				devnull.close()
+		except (OSError, IOError):
+			self.play_process = None
+			return
+
+		self["actions"].setEnabled(False)
+		self.playDialog = self.session.open(
+			SoundPlayPopup,
+			os.path.basename(full_path)
+		)
+		self.playTimer.start(500, True)
+
+	def checkPlayback(self):
+		if self.play_process is None:
+			return
+
+		if self.play_process.poll() is None:
+			self.playTimer.start(500, True)
+			return
+
+		self.playTimer.stop()
+		self.play_process = None
+
+		if self.playDialog is not None:
+			self.playDialog.close()
+			self.playDialog = None
+
+		self["actions"].setEnabled(True)
+
 	def saveSelection(self):
 		current = self["checkList"].getCurrent()
 		if current:
@@ -555,6 +671,33 @@ class NotifSoundFileSelect(Screen):
 
 	def exit(self):
 		self.close(None)
+
+
+class SoundPlayPopup(Screen):
+	def __init__(self, session, filename):
+		Screen.__init__(self, session)
+		self.skin = SKIN_SoundPlayPopup
+		self["filename"] = Label(filename)
+
+		self["actions"] = ActionMap(
+			["OkCancelActions", "ColorActions", "DirectionActions", "MenuActions"],
+			{
+				"cancel": self.block,
+				"ok": self.block,
+				"red": self.block,
+				"green": self.block,
+				"yellow": self.block,
+				"blue": self.block,
+				"left": self.block,
+				"right": self.block,
+				"up": self.block,
+				"down": self.block,
+				"menu": self.block
+			}, -1
+		)
+
+	def block(self):
+		pass
 
 
 class NotifSoundScreen(Screen):

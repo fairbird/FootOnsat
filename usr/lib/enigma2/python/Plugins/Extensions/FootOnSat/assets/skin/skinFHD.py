@@ -375,22 +375,26 @@ SKIN_BackupSelectionScreen = """
 if DreamOS():
 	SKIN_NotifSoundFileSelect = """
 	<screen name="NotifSoundFileSelect" position="center,center" size="900,750" title="%s">
-		<eLabel position="180,740" size="170,3" foregroundColor="#00ff2525" backgroundColor="#00ff2525"/>
-		<eLabel position="525,740" size="170,3" foregroundColor="#00389416" backgroundColor="#00389416"/>
+		<eLabel position="100,740" size="170,3" foregroundColor="#00ff2525" backgroundColor="#00ff2525"/>
+		<eLabel position="375,740" size="170,3" foregroundColor="#00389416" backgroundColor="#00389416"/>
+		<eLabel position="645,740" size="170,3" foregroundColor="#00389416" backgroundColor="#000080ff"/>
 		<widget name="list_head" position="10,10" size="880,40" foregroundColor="#00cccc40"/>
 		<widget name="checkList" position="10,50" size="880,625" scrollbarMode="showOnDemand"/>
-		<widget source="key_red" render="Label" position="180,700" zPosition="1" size="170,40" font="Regular;28" halign="center" valign="center" backgroundColor="#9f1313" transparent="1" />
-		<widget source="key_green" render="Label" position="525,700" zPosition="1" size="170,40" font="Regular;28" halign="center" valign="center" backgroundColor="#1f771f" transparent="1" />
+		<widget source="key_red" render="Label" position="100,700" zPosition="1" size="170,40" font="Regular;28" halign="center" valign="center" backgroundColor="#9f1313" transparent="1" />
+		<widget source="key_green" render="Label" position="375,700" zPosition="1" size="170,40" font="Regular;28" halign="center" valign="center" backgroundColor="#1f771f" transparent="1" />
+		<widget source="key_blue" render="Label" position="645,700" zPosition="1" size="170,40" font="Regular;28" halign="center" valign="center" backgroundColor="#1f771f" transparent="1" />
 	</screen>""".format(title378)
 else:
 	SKIN_NotifSoundFileSelect = """
 	<screen name="NotifSoundFileSelect" position="center,center" size="900,750" title="%s">
-		<eLabel position="180,740" size="170,3" foregroundColor="#00ff2525" backgroundColor="#00ff2525"/>
-		<eLabel position="525,740" size="170,3" foregroundColor="#00389416" backgroundColor="#00389416"/>
+		<eLabel position="100,740" size="170,3" foregroundColor="#00ff2525" backgroundColor="#00ff2525"/>
+		<eLabel position="375,740" size="170,3" foregroundColor="#00389416" backgroundColor="#00389416"/>
+		<eLabel position="645,740" size="170,3" foregroundColor="#00389416" backgroundColor="#000080ff"/>
 		<widget name="list_head" position="10,10" size="880,40" font="Regular;28" foregroundColor="#00cccc40"/>
 		<widget name="checkList" position="10,50" size="880,625" font="Regular;32" itemHeight="45" scrollbarMode="showOnDemand"/>
-		<widget source="key_red" render="Label" position="180,700" zPosition="1" size="170,40" font="Regular;28" halign="center" valign="center" backgroundColor="#9f1313" transparent="1" />
-		<widget source="key_green" render="Label" position="525,700" zPosition="1" size="170,40" font="Regular;28" halign="center" valign="center" backgroundColor="#1f771f" transparent="1" />
+		<widget source="key_red" render="Label" position="100,700" zPosition="1" size="170,40" font="Regular;28" halign="center" valign="center" backgroundColor="#9f1313" transparent="1" />
+		<widget source="key_green" render="Label" position="375,700" zPosition="1" size="170,40" font="Regular;28" halign="center" valign="center" backgroundColor="#1f771f" transparent="1" />
+		<widget source="key_blue" render="Label" position="645,700" zPosition="1" size="170,40" font="Regular;28" halign="center" valign="center" backgroundColor="#1f771f" transparent="1" />
 	</screen>""".format(title378)
 
 if DreamOS():
@@ -415,5 +419,11 @@ else:
 SKIN_KeyCaptureScreen = """
 <screen position="center,center" size="500,100" title="" flags="wfNoBorder">
 	<widget name="label" position="10,10" size="480,80" font="Regular;35" halign="center" valign="center"/>
+</screen>
+"""
+
+SKIN_SoundPlayPopup = """
+<screen name="SoundPlayPopup" position="center,center" size="700,100" title="Playing sound" flags="wfNoBorder" backgroundColor="#16000000">
+	<widget name="filename" position="10,10" size="680,80" font="Regular;28" halign="center" valign="center" backgroundColor="#16000000"/>
 </screen>
 """
