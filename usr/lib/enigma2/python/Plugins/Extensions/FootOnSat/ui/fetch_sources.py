@@ -220,6 +220,8 @@ class LiveFetchBase(object):
 
 				l_t1_clean = schedule_clean_cache.get(l_t1, "")
 				l_t2_clean = schedule_clean_cache.get(l_t2, "")
+				_local_ctx = (compat_str(match[0]) + " " + (compat_str(match[2]) if len(match) > 2 else "")).lower()
+				_local_is_women = bool(re.search(r'\b(women|w-league|wfc|ladies|u20|u19|u17|youth|reserve|ii|b)\b|(?:\s+w\b|\bw$)', _local_ctx))
 
 				if debug_Fetch_Live:
 					_dbg = compat_str(match[0]).lower()
@@ -309,6 +311,10 @@ class LiveFetchBase(object):
 				for live in top_candidates:
 					s_t1 = compat_str(live["team1"]).strip()
 					s_t2 = compat_str(live["team2"]).strip()
+					_live_ctx = (s_t1 + " " + s_t2 + " " + compat_str(live.get("tournament_name", ""))).lower()
+					_live_is_women = bool(re.search(r'\b(women|w-league|wfc|ladies|u20|u19|u17|youth|reserve|ii|b)\b|(?:\s+w\b|\bw$)', _live_ctx))
+					if _local_is_women != _live_is_women:
+						continue
 					s_t1_clean = live_clean_cache[s_t1]
 					s_t2_clean = live_clean_cache[s_t2]
 
@@ -1373,23 +1379,46 @@ class FlashscoreFetcher(LiveFetchBase):
 			if debug_Fetch_Live:
 				logdata("fetch_live_results", "Flashscore (JSON) fetch started for %s" % self.screen.link)
 			current_link = self.screen.link
-			day = -1 if current_link == "yesterday" else 0
+			days_to_fetch = set()
+			if current_link == "yesterday":
+				today_dt = datetime.now().date()
+				days_to_fetch.add(-1)
+				for m in self.screen.matches:
+					try:
+						date_part = str(m[1]).split(' - ')[-1]
+						m_date = datetime.strptime(date_part.replace('-', ''), "%Y%m%d").date()
+						delta_days = (m_date - today_dt).days
+						if -14 <= delta_days <= 0:
+							days_to_fetch.add(delta_days)
+					except Exception:
+						pass
+			else:
+				days_to_fetch.add(0)
 			def _fetch_old():
 				if getattr(self.screen, 'is_closed', True):
 					return []
 				all_events = []
-				endpoint = "f_1_{0}_3_en_1".format(day)
-				text = self._fs_get(endpoint, timeout=15)
-				if text and len(text) > 50:
-					parsed = self._parse_feed(text)
-					for m in parsed:
-						if getattr(self.screen, 'is_closed', True):
-							break
-						if current_link == "end" and m.get('AB') != '3':
-							continue
-						ev = self._convert_event(m)
-						if ev:
-							all_events.append(ev)
+				seen_ids = set()
+				for d_off in sorted(days_to_fetch):
+					if getattr(self.screen, 'is_closed', True):
+						break
+					endpoint = "f_1_{0}_3_en_1".format(d_off)
+					text = self._fs_get(endpoint, timeout=15)
+					if text and len(text) > 50:
+						parsed = self._parse_feed(text)
+						for m in parsed:
+							if getattr(self.screen, 'is_closed', True):
+								break
+							if current_link == "end" and m.get('AB') != '3':
+								continue
+							ev = self._convert_event(m)
+							if ev:
+								eid = ev.get('id', '')
+								if eid and eid in seen_ids:
+									continue
+								if eid:
+									seen_ids.add(eid)
+								all_events.append(ev)
 				return all_events
 			def _done_old(events):
 				if getattr(self.screen, 'fetch_timestamp', None) != self.current_ts:
@@ -1891,14 +1920,12 @@ class LiveScoreFetcher(LiveFetchBase):
 			logdata("fetch_live_results", "LiveScore fetch() called with screen.link=%s" % str(self.screen.link))
 
 		dates_to_fetch = set()
-		today_dt = datetime.now().date()
 		for m in self.screen.matches:
 			try:
 				date_part = str(m[1]).split(' - ')[-1]
 				date_str = date_part.replace('-', '')
-				match_date = datetime.strptime(date_str, "%Y%m%d").date()
-				if abs((match_date - today_dt).days) <= 3:
-					dates_to_fetch.add(date_str)
+				datetime.strptime(date_str, "%Y%m%d")
+				dates_to_fetch.add(date_str)
 			except Exception:
 				pass
 
@@ -1961,6 +1988,13 @@ class LiveScoreFetcher(LiveFetchBase):
 				if debug_Fetch_Live:
 					logdata("fetch_live_results", "LiveScore: searching date feed for %d missing matches..." % len(missing_ids))
 				recover_dates = list(dates_to_fetch)
+				for m in self.screen.matches:
+					try:
+						m_d = str(m[1]).split(' - ')[-1].replace('-', '')
+						if m_d and m_d not in recover_dates:
+							recover_dates.append(m_d)
+					except Exception:
+						pass
 				
 				yest = (datetime.now() - timedelta(days=1)).strftime("%Y%m%d")
 				if yest not in recover_dates:
