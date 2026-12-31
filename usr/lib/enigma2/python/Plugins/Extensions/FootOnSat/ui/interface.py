@@ -5708,18 +5708,6 @@ class FootOnsatNotifScreen(Screen):
 					is_notif = True
 					msg = "Penalty Missed! %s" % player
 					event_key = "%s_pen_miss_%s" % (match_name, inc_id) if inc_id else "%s_pen_miss_%s_%s" % (match_name, time, player)
-				elif itype == 'var' and 'var' in selected_events:
-					is_notif = True
-					var_text = _var_decision_title(inc)
-					msg = "%s - %s" % (player, var_text) if player else var_text
-					decision = inc.get('var_decision') or iclass
-					event_key = (
-						"%s_var_%s" % (match_name, inc_id)
-						if inc_id else
-						"%s_var_%s_%s_%s" % (
-							match_name, decision, time_display, player
-						)
-					)
 				elif itype in ('var', 'varDecision') and 'var' in selected_events:
 					is_notif = True
 					var_text = _var_decision_title(inc)
