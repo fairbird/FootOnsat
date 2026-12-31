@@ -4716,15 +4716,38 @@ class _LiveEventsDummyScreen:
 	def __init__(self):
 		self.incidents = []
 		self.received_data = False
+		self.incidents_received = False
 		self.event = {}
 		self.deferred = Deferred()
-	def process_data(self, data):
-		if data:
-			self.incidents = data[0].get('incidents', [])
-			self.event = data[1].get('event', {})
-			self.received_data = True
+		self.timeout_call = None
+
+	def finish(self):
+		if self.timeout_call is not None:
+			try:
+				if self.timeout_call.active():
+					self.timeout_call.cancel()
+			except Exception:
+				pass
+			self.timeout_call = None
+
 		if not self.deferred.called:
 			self.deferred.callback(None)
+
+	def process_data(self, data):
+		if isinstance(data, (list, tuple)):
+			incidents_data = data[0] if len(data) > 0 and isinstance(data[0], dict) else {}
+			event_data = data[1] if len(data) > 1 and isinstance(data[1], dict) else {}
+
+			self.incidents_received = (
+				isinstance(incidents_data, dict) and
+				'incidents' in incidents_data
+			)
+
+			self.incidents = incidents_data.get('incidents', [])
+			self.event = event_data.get('event', {})
+			self.received_data = self.incidents_received or bool(self.event)
+
+		self.finish()
 
 
 class FootOnsatNotifScreen(Screen):
@@ -5393,6 +5416,7 @@ class FootOnsatNotifScreen(Screen):
 
 			source = config.plugins.FootOnSat.source.value
 			fetched_data = []
+			pending_fetches = []
 
 			window_state = tuple(sorted(
 				(db_match[0].strip(), str(db_match[5] or ""), str(db_match[6] or ""))
@@ -5464,23 +5488,45 @@ class FootOnsatNotifScreen(Screen):
 
 				dummy = _LiveEventsDummyScreen()
 				fetcher = get_match_details_fetcher(source, dummy, event_id)
-				
-				reactor.callFromThread(fetcher.fetch)
-				reactor.callFromThread(lambda: reactor.callLater(15, dummy.deferred.callback, None))
-				blockingCallFromThread(reactor, lambda: dummy.deferred)
 
-				if dummy.received_data:
-					fetched_data.append({
-						'match': match_name,
-						'compet': compet,
-						'team1': team1,
-						'team2': team2,
-						'incidents': dummy.incidents,
-						'event': dummy.event,
-						'date': db_match[4],
-						'source': source,
-						'event_id': event_id
-					})
+				pending_fetches.append((db_match, dummy, fetcher, event_id))
+			if pending_fetches:
+				from twisted.internet.defer import DeferredList
+
+				def _start_pending_fetches():
+					waiting = []
+
+					for db_match, dummy, fetcher, event_id in pending_fetches:
+						dummy.timeout_call = reactor.callLater(45, dummy.finish)
+
+						try:
+							fetcher.fetch()
+						except Exception as e:
+							if debug_Notif:
+								logdata("NotifScreen", "Live event fetch start error for %s: %s" % (
+									db_match[0], str(e)
+								))
+							dummy.finish()
+
+						waiting.append(dummy.deferred)
+
+					return DeferredList(waiting, consumeErrors=True)
+
+				blockingCallFromThread(reactor, _start_pending_fetches)
+
+				for db_match, dummy, fetcher, event_id in pending_fetches:
+					if dummy.incidents_received:
+						fetched_data.append({
+							'match': db_match[0].strip(),
+							'compet': db_match[1],
+							'team1': db_match[2],
+							'team2': db_match[3],
+							'incidents': dummy.incidents,
+							'event': dummy.event,
+							'date': db_match[4],
+							'source': source,
+							'event_id': event_id
+						})
 			return fetched_data
 		except Exception as e:
 			if debug_Notif: logdata("NotifScreen", "Error in _do_fetch_live_events: %s" % str(e))
@@ -5494,12 +5540,39 @@ class FootOnsatNotifScreen(Screen):
 		if not selected_events:
 			return
 
+		def _incident_order(incident):
+			time_value = str(incident.get('time') or 0)
+			time_match = re.match(r'^\s*(\d+)(?:\+(\d+))?', time_value)
+
+			if time_match:
+				minute = int(time_match.group(1))
+				added_time = int(time_match.group(2) or 0)
+			else:
+				minute = 0
+				added_time = 0
+
+			if not added_time:
+				try:
+					added_time = int(incident.get('addedTime') or 0)
+				except (TypeError, ValueError):
+					added_time = 0
+
+			if added_time >= 999:
+				added_time = 0
+
+			is_period = (
+				incident.get('incidentType') == 'period' and
+				incident.get('text') in ('HT', 'FT', 'ET', 'PEN')
+			)
+
+			return minute, added_time, 1 if is_period else 0
+
 		for data in fetched_data:
 			match_name = data['match']
 			compet = data['compet']
 			team1 = data['team1']
 			team2 = data['team2']
-			incidents = data['incidents']
+			incidents = sorted(data['incidents'], key=_incident_order)
 			ev = data['event']
 			status_desc = ev.get('status', {}).get('description', '')
 			is_finished = status_desc in ['Ended', 'Finished', 'FT', 'AET', 'PEN', 'After Extra Time', 'Penalties']
@@ -5627,11 +5700,11 @@ class FootOnsatNotifScreen(Screen):
 						event_key = "%s_2H" % match_name
 					elif ptext == 'FT' and 'full_time' in selected_events:
 						is_notif = True
-						msg = title126
+						msg = "%s (%s)" % (title126, score_str)
 						event_key = "%s_FT_%s" % (match_name, status_desc)
 					elif ptext == 'ET' and 'extra_time' in selected_events:
 						is_notif = True
-						msg = "%s (%s)" % (title126, score_str)
+						msg = title216
 						event_key = "%s_ET" % match_name
 					elif ptext == 'PEN' and 'penalties' in selected_events:
 						is_notif = True

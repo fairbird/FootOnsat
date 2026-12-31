@@ -446,13 +446,20 @@ class SofaScoreMatchDetails(MatchDetailsFetcherBase):
 			r1 = _get_data(url_incidents)
 			r2 = _get_data(url_event)
 			
-			parsed = []
-			if r1: parsed.append(r1)
-			if r2: parsed.append(r2)
-			return parsed if parsed else None
+			if not r1 and not r2:
+				return None
+
+			return [r1 or {}, r2 or {}]
 
 		d = deferToThread(_fetch_details)
 		d.addCallback(self.screen.process_data)
+		d.addErrback(self._err)
+
+	def _err(self, failure):
+		if debug_MatchDetails:
+			logdata("MatchDetails", "SofaScore deferred error: %s" % failure.getErrorMessage())
+
+		self.screen.process_data(None)
 
 
 class ESPNMatchDetails(MatchDetailsFetcherBase):
