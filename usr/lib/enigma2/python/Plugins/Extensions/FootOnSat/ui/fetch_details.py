@@ -445,6 +445,68 @@ class SofaScoreMatchDetails(MatchDetailsFetcherBase):
 			
 			r1 = _get_data(url_incidents)
 			r2 = _get_data(url_event)
+
+			if isinstance(r1, dict):
+				raw_incidents = r1.get('incidents', [])
+
+				if isinstance(raw_incidents, list):
+					normalized = []
+
+					for index, raw_inc in enumerate(raw_incidents):
+						if not isinstance(raw_inc, dict):
+							continue
+
+						inc = dict(raw_inc)
+
+						try:
+							minute = int(inc.get('time') or 0)
+						except (TypeError, ValueError):
+							minute = 0
+
+						try:
+							added_time = int(inc.get('addedTime') or 0)
+						except (TypeError, ValueError):
+							added_time = 0
+
+						if added_time >= 999:
+							sort_added = 999
+							inc['time_display'] = str(minute)
+						elif added_time > 0:
+							sort_added = added_time
+							inc['time_display'] = "%d+%d" % (minute, added_time)
+						else:
+							sort_added = 0
+							inc['time_display'] = str(minute)
+
+						inc['sequence'] = (
+							minute * 1000000 +
+							sort_added * 1000 +
+							index
+						)
+
+						raw_id = inc.get('inc_id') or inc.get('id')
+						if raw_id is not None:
+							inc['inc_id'] = str(raw_id)
+
+						if inc.get('incidentType') == 'varDecision':
+							inc['var_decision'] = (
+								inc.get('incidentClass') or
+								inc.get('decision') or ''
+							)
+							inc['var_confirmed'] = inc.get('confirmed')
+							inc['incidentType'] = 'var'
+
+						normalized.append(inc)
+
+					r1['incidents'] = sorted(
+						normalized,
+						key=lambda item: item.get('sequence', 0)
+					)
+
+			if not r1 and not r2:
+				return None
+
+			return [r1 or {}, r2 or {}]
 			
 			if not r1 and not r2:
 				return None
@@ -466,27 +528,62 @@ class ESPNMatchDetails(MatchDetailsFetcherBase):
 	def fetch(self):
 		if debug_MatchDetails:
 			logdata("MatchDetails", "ESPN.fetch started | event_id=%s" % self.event_id)
-		if "|" not in self.event_id:
+		raw_eid = str(self.event_id or "").strip()
+		if not raw_eid:
 			if debug_MatchDetails:
-				logdata("MatchDetails", "ESPN: invalid event_id format (no pipe)")
+				logdata("MatchDetails", "ESPN: empty event_id")
 			self.screen.process_data(None)
 			return
-		league_slug, ev_id = self.event_id.split("|", 1)
+		if "|" in raw_eid:
+			league_slug, ev_id = raw_eid.split("|", 1)
+			slug = league_slug.strip() if league_slug and league_slug.strip().lower() not in ("", "none", "null") else "all"
+			ev_id = ev_id.strip()
+		else:
+			slug = "all"
+			ev_id = raw_eid
 
-		summary_url = "https://site.web.api.espn.com/apis/site/v2/sports/soccer/{}/summary?event={}".format(league_slug, ev_id)
-		plays_url = None
-		if league_slug != "all":
-			plays_url = "https://sports.core.api.espn.com/v2/sports/soccer/leagues/{}/events/{}/competitions/{}/plays?limit=1000".format(league_slug, ev_id, ev_id)
-
-		if debug_MatchDetails:
-			logdata("MatchDetails", "ESPN summary URL=%s" % summary_url)
-			if plays_url:
-				logdata("MatchDetails", "ESPN plays URL=%s" % plays_url)
+		def _resolve_espn_event_id(cur_slug, cur_ev_id):
+			if cur_ev_id and cur_ev_id.isdigit():
+				return cur_slug, cur_ev_id
+			h_name = (getattr(self.screen, "home_full", "") or getattr(self.screen, "home_name", "") or "").lower().strip()
+			a_name = (getattr(self.screen, "away_full", "") or getattr(self.screen, "away_name", "") or "").lower().strip()
+			if not h_name or not a_name:
+				return cur_slug, cur_ev_id
+			try:
+				sb_url = "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard"
+				r = requests.get(sb_url, timeout=12, verify=False, headers={
+					'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+					'Accept': 'application/json',
+				})
+				if r.status_code == 200:
+					sdata = r.json()
+					for ev in sdata.get("events", []) or []:
+						comps = (ev.get("competitions") or [{}])[0]
+						competitors = comps.get("competitors") or []
+						names = " ".join(
+							(c.get("team", {}).get("displayName", "") + " " + c.get("team", {}).get("shortName", ""))
+							for c in competitors
+						).lower()
+						if any(w in names for w in h_name.split() if len(w) > 3) and any(w in names for w in a_name.split() if len(w) > 3):
+							lg_slug = ((ev.get("league") or {}).get("slug") or cur_slug or "all").strip()
+							return lg_slug, str(ev.get("id") or "")
+			except Exception:
+				pass
+			return cur_slug, cur_ev_id
 
 		def _fetch_all():
+			res_slug, res_ev_id = _resolve_espn_event_id(slug, ev_id)
+			cur_summary_url = "https://site.api.espn.com/apis/site/v2/sports/soccer/{}/summary?event={}".format(res_slug, res_ev_id)
+			cur_plays_url = None
+			if res_slug != "all" and res_ev_id:
+				cur_plays_url = "https://sports.core.api.espn.com/v2/sports/soccer/leagues/{}/events/{}/competitions/{}/plays?limit=1000".format(res_slug, res_ev_id, res_ev_id)
+			if debug_MatchDetails:
+				logdata("MatchDetails", "ESPN summary URL=%s" % cur_summary_url)
+				if cur_plays_url:
+					logdata("MatchDetails", "ESPN plays URL=%s" % cur_plays_url)
 			results = {"summary": None, "plays": None}
 			try:
-				r = requests.get(summary_url, timeout=15, verify=False, headers={
+				r = requests.get(cur_summary_url, timeout=15, verify=False, headers={
 					'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
 					'Accept': 'application/json',
 				})
@@ -495,13 +592,12 @@ class ESPNMatchDetails(MatchDetailsFetcherBase):
 			except Exception as e:
 				if debug_MatchDetails:
 					logdata("MatchDetails", "ESPN summary fetch error: %s" % str(e)[:200])
-					
-			if plays_url:
+			if cur_plays_url:
 				try:
 					all_items = []
 					page = 1
 					while page <= 20:
-						page_url = plays_url + "&page=" + str(page)
+						page_url = cur_plays_url + "&page=" + str(page)
 						r = requests.get(page_url, timeout=15, verify=False, headers={
 							'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
 							'Accept': 'application/json',
@@ -708,10 +804,10 @@ class ESPNMatchDetails(MatchDetailsFetcherBase):
 							player_in = ""
 							player_out = player_name
 
-							rm = re.search(r'(.+?)\s+replaces\s+(.+)', text, re.IGNORECASE)
+							rm = re.search(r'(?:Substitution,\s*[^.]+\.\s*)?(.+?)\s+replaces\s+(.+?)(?:\s+because\b|\.$|$)', text, re.IGNORECASE)
 							if rm:
 								player_in = rm.group(1).strip()
-								player_out = rm.group(2).strip()
+								player_out = rm.group(2).strip().rstrip('.')
 							else:
 								participants = play.get('participants', []) or []
 								for p in participants:
@@ -949,7 +1045,12 @@ class LivescoreMatchDetails(MatchDetailsFetcherBase):
 			if key in seen:
 				return
 
-			if itype == 36:
+			ir = str(item.get('IR') or '').strip()
+
+			if itype == 62:
+				itype_name = 'var'
+				incident_class = 'goalDisallowed'
+			elif itype == 36:
 				itype_name = 'goal'
 				incident_class = 'regular'
 			elif itype == 37:
@@ -984,12 +1085,42 @@ class LivescoreMatchDetails(MatchDetailsFetcherBase):
 			if incident_class:
 				event['incidentClass'] = incident_class
 
+			if itype == 62:
+				event['var_decision'] = 'goalNotAwarded'
+				event['var_confirmed'] = True
+				event['var_reason'] = title328
+				event['inc_id'] = "var_%s_%s_%s_%s" % (
+					minute, extra, 1 if is_home else 2,
+					item.get('Sor') or item.get('Aid') or player
+				)
+
 			if isinstance(score, (list, tuple)) and len(score) >= 2:
 				event['homeScore'] = score[0]
 				event['awayScore'] = score[1]
 
 			seen.add(key)
 			incidents.append(event)
+
+			var_decisions = {
+				36: ('goalAwarded', title397),
+				37: ('penaltyAwarded', title400),
+				38: ('penaltyAwarded', title400),
+				45: ('redCardGiven', title404)
+			}
+
+			if ir.upper() == 'VAR' and itype in var_decisions:
+				decision, reason = var_decisions[itype]
+				var_event = dict(event)
+				var_event['incidentType'] = 'var'
+				var_event['incidentClass'] = decision
+				var_event['var_decision'] = decision
+				var_event['var_confirmed'] = True
+				var_event['var_reason'] = reason
+				var_event['inc_id'] = "var_%s_%s_%s_%s_%s" % (
+					itype, minute, extra, 1 if is_home else 2,
+					item.get('Sor') or item.get('Aid') or player
+				)
+				incidents.append(var_event)
 
 		def _walk(node, team_hint=None, inherited=None):
 			if isinstance(node, list):
@@ -1499,6 +1630,7 @@ class ESPNMatchStatistics(MatchStatisticsFetcherBase):
 		"dribblesWon": ("Duels", "Dribbles"),
 		"interceptions": ("Defending", "Interceptions"),
 		"tacklesWon": ("Defending", "Tackles won"),
+		"effectiveTackles": ("Defending", "Tackles won"),
 		"totalTackles": ("Defending", "Total tackles"),
 		"clearances": ("Defending", "Clearances"),
 		"effectiveClearance": ("Defending", "Clearances"),
@@ -1517,16 +1649,54 @@ class ESPNMatchStatistics(MatchStatisticsFetcherBase):
 	def fetch(self):
 		if debug_MatchStatistics:
 			logdata("MatchStatistics", "ESPN.fetch started | event_id=%s" % self.event_id)
-		if "|" not in self.event_id:
+		raw_eid = str(self.event_id or "").strip()
+		if not raw_eid:
 			if debug_MatchStatistics:
-				logdata("MatchStatistics", "ESPN: invalid event_id format")
+				logdata("MatchStatistics", "ESPN: empty event_id")
 			self.screen.process_stats(None)
 			return
-		league_slug, ev_id = self.event_id.split("|", 1)
-		url = "https://site.web.api.espn.com/apis/site/v2/sports/soccer/{}/summary?event={}".format(league_slug, ev_id)
-		if debug_MatchStatistics:
-			logdata("MatchStatistics", "ESPN URL=%s" % url)
+		if "|" in raw_eid:
+			league_slug, ev_id = raw_eid.split("|", 1)
+			slug = league_slug.strip() if league_slug and league_slug.strip().lower() not in ("", "none", "null") else "all"
+			ev_id = ev_id.strip()
+		else:
+			slug = "all"
+			ev_id = raw_eid
+
+		def _resolve_espn_event_id(cur_slug, cur_ev_id):
+			if cur_ev_id and cur_ev_id.isdigit():
+				return cur_slug, cur_ev_id
+			h_name = (getattr(self.screen, "home_name", "") or "").lower().strip()
+			a_name = (getattr(self.screen, "away_name", "") or "").lower().strip()
+			if not h_name or not a_name:
+				return cur_slug, cur_ev_id
+			try:
+				sb_url = "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard"
+				r = requests.get(sb_url, timeout=12, verify=False, headers={
+					'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+					'Accept': 'application/json',
+				})
+				if r.status_code == 200:
+					sdata = r.json()
+					for ev in sdata.get("events", []) or []:
+						comps = (ev.get("competitions") or [{}])[0]
+						competitors = comps.get("competitors") or []
+						names = " ".join(
+							(c.get("team", {}).get("displayName", "") + " " + c.get("team", {}).get("shortName", ""))
+							for c in competitors
+						).lower()
+						if any(w in names for w in h_name.split() if len(w) > 3) and any(w in names for w in a_name.split() if len(w) > 3):
+							lg_slug = ((ev.get("league") or {}).get("slug") or cur_slug or "all").strip()
+							return lg_slug, str(ev.get("id") or "")
+			except Exception:
+				pass
+			return cur_slug, cur_ev_id
+
 		def _fetch():
+			res_slug, res_ev_id = _resolve_espn_event_id(slug, ev_id)
+			url = "https://site.api.espn.com/apis/site/v2/sports/soccer/{}/summary?event={}".format(res_slug, res_ev_id)
+			if debug_MatchStatistics:
+				logdata("MatchStatistics", "ESPN URL=%s" % url)
 			try:
 				r = requests.get(url, timeout=15, verify=False, headers={
 					'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -1541,6 +1711,7 @@ class ESPNMatchStatistics(MatchStatisticsFetcherBase):
 				if debug_MatchStatistics:
 					logdata("MatchStatistics", "ESPN fetch error: %s" % str(e)[:200])
 				return None
+
 		d = deferToThread(_fetch)
 		d.addCallback(self._convert)
 		d.addErrback(self._err)
@@ -2528,16 +2699,54 @@ class ESPNMatchMedia(MatchMediaFetcherBase):
 	def fetch(self):
 		if debug_MatchMedia:
 			logdata("MatchMedia", "ESPN.fetch started | event_id=%s" % self.event_id)
-		if "|" not in self.event_id:
+		raw_eid = str(self.event_id or "").strip()
+		if not raw_eid:
 			if debug_MatchMedia:
-				logdata("MatchMedia", "ESPN: invalid event_id format")
+				logdata("MatchMedia", "ESPN: empty event_id")
 			self.screen.process_media(None)
 			return
-		league_slug, ev_id = self.event_id.split("|", 1)
-		url = "https://site.web.api.espn.com/apis/site/v2/sports/soccer/{}/summary?event={}".format(league_slug, ev_id)
-		if debug_MatchMedia:
-			logdata("MatchMedia", "ESPN URL=%s" % url)
+		if "|" in raw_eid:
+			league_slug, ev_id = raw_eid.split("|", 1)
+			slug = league_slug.strip() if league_slug and league_slug.strip().lower() not in ("", "none", "null") else "all"
+			ev_id = ev_id.strip()
+		else:
+			slug = "all"
+			ev_id = raw_eid
+
+		def _resolve_espn_event_id(cur_slug, cur_ev_id):
+			if cur_ev_id and cur_ev_id.isdigit():
+				return cur_slug, cur_ev_id
+			h_name = (getattr(self.screen, "home_name", "") or "").lower().strip()
+			a_name = (getattr(self.screen, "away_name", "") or "").lower().strip()
+			if not h_name or not a_name:
+				return cur_slug, cur_ev_id
+			try:
+				sb_url = "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard"
+				r = requests.get(sb_url, timeout=12, verify=False, headers={
+					'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+					'Accept': 'application/json',
+				})
+				if r.status_code == 200:
+					sdata = r.json()
+					for ev in sdata.get("events", []) or []:
+						comps = (ev.get("competitions") or [{}])[0]
+						competitors = comps.get("competitors") or []
+						names = " ".join(
+							(c.get("team", {}).get("displayName", "") + " " + c.get("team", {}).get("shortName", ""))
+							for c in competitors
+						).lower()
+						if any(w in names for w in h_name.split() if len(w) > 3) and any(w in names for w in a_name.split() if len(w) > 3):
+							lg_slug = ((ev.get("league") or {}).get("slug") or cur_slug or "all").strip()
+							return lg_slug, str(ev.get("id") or "")
+			except Exception:
+				pass
+			return cur_slug, cur_ev_id
+
 		def _fetch():
+			res_slug, res_ev_id = _resolve_espn_event_id(slug, ev_id)
+			url = "https://site.api.espn.com/apis/site/v2/sports/soccer/{}/summary?event={}".format(res_slug, res_ev_id)
+			if debug_MatchMedia:
+				logdata("MatchMedia", "ESPN URL=%s" % url)
 			try:
 				r = requests.get(url, timeout=15, verify=False, headers={
 					'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -2552,6 +2761,7 @@ class ESPNMatchMedia(MatchMediaFetcherBase):
 				if debug_MatchMedia:
 					logdata("MatchMedia", "ESPN fetch error: %s" % str(e)[:200])
 				return None
+
 		d = deferToThread(_fetch)
 		d.addCallback(self._convert)
 		d.addErrback(self._err)
@@ -2615,6 +2825,10 @@ class ESPNMatchMedia(MatchMediaFetcherBase):
 						home_team = c.get("team", {}).get("displayName", "")
 					elif c.get("homeAway") == "away":
 						away_team = c.get("team", {}).get("displayName", "")
+			if not home_team:
+				home_team = getattr(self.screen, 'home_name', '') or ''
+			if not away_team:
+				away_team = getattr(self.screen, 'away_name', '') or ''
 			if home_team and away_team:
 				query = "%s vs %s highlights" % (home_team, away_team)
 				if debug_MatchMedia:

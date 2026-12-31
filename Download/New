@@ -1,1 +1,9 @@
-- Add play button to notification sound select screen
+- Match Details & VAR Updates
+
+* Flashscore: Improved handling of goals, cards, substitutions, and penalty shootouts, with duplicate card prevention.
+* LiveScore: Improved event and statistics parsing, including VAR decisions, disallowed goals, cards, and substitutions.
+
+* Match Details: Improved event processing and display of goals, cards, substitutions, and match timelines across multiple sources.
+* ESPN: Enhanced support for match details, statistics, and video highlights, including team-name matching when resolving match IDs.
+* Match Statistics: Organized statistics into clear sections, including shots, attack, passing, duels, defending, and goalkeeping.
+* Match Media: Improved match video support, with YouTube highlight search when videos are unavailable from the source.
