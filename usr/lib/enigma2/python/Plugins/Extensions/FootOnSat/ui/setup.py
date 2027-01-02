@@ -316,7 +316,7 @@ config.plugins.FootOnSat.livescoresearchlevel = ConfigSelection(default = "1", c
 config.plugins.FootOnSat.source = ConfigSelection(default = "livescore", choices = [
 	("flashscore", "%s" % title320),
 	("livescore", "%s" % title343),
-	("fotmob", "%s" % title324),
+#	("fotmob", "%s" % title324),
 	("sofascore", "%s" % title314),
 	("espn", "%s" % title316),
 #	("sportscore", "%s" % title315),
